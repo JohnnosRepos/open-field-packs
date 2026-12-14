@@ -48,7 +48,7 @@ Under shift, three knobs reshape the chord you played last, and its key keeps th
 Hold the red knob down and the top row shows the play mode's settings. Turn any knob, the red one too, to set them; hold shift as well for more.
 
 - **chord**: blue the strum, 0 to 250 ms. Ochre the order: low-high, high-low, alternate, outside-in, inside-out, random. HUMANIZE plays here.
-- **bass**: each chord you hold plays a bass line instead. Blue the pattern: hold, pulse, root-fifth, octave, walk, 1-5-8-5, arpeggio, tresillo, offbeat. Ochre the rate: 1/4, 1/8, 1/8t, 1/16. Grey the swing, 0 to 100. Red the length, 10 to 100. With shift: blue the octave, -2 to 5; ochre the note it's built on: chord (the lowest note the chord voices), root, 3rd, 5th or 7th. A fresh install starts on hold.
+- **bass**: each chord you hold plays a bass line instead. Blue the pattern: hold, pulse, root-fifth, octave, walk, 1-5-8-5, arpeggio, tresillo, offbeat. Ochre the rate: 1/4, 1/8, 1/8t, 1/16, 1/16t, 1/32. Grey the swing, 0 to 100. Red the length, 10 to 100. With shift: blue the octave, -2 to 5; ochre the note it's built on: chord (the lowest note the chord voices), root, 3rd, 5th or 7th. A fresh install starts on hold.
 - **chord + bass** (+BASS on the page): each chord sounds, and its bass line plays under it. The knobs set the bass as in bass mode. With shift: blue the bass's octave, ochre its note, grey the chord's strum, red its order. They're the same settings as in the chord and bass modes: change one here and it's changed there too.
 - **arp**: the newest chord you hold plays one arpeggio. Blue the pattern: up, down, up-down, converge, diverge, thumb, pinky, up in 3rds, random, shuffle, walk. Ochre the rate, grey the swing, red the gate, 5 to 100. With shift: blue the notes (chord, +9, power, shell, penta), ochre the octave (-2 to 2), grey the span (1 to 3 octaves), red carry or restart at a new chord.
 
@@ -123,6 +123,18 @@ open-field 0.14 or later. From 0.19 melody mode redraws only what moved and runs
 A sound for each part needs open-field 0.40 or later. On an older release the rows offer CURRENT only, and every part plays on the sound you're on, as in version 11.
 
 The quick first opening needs open-field 0.43 or later, which finds the parts of a pack's picture at once.
+
+## Version 19
+
+New in 19:
+
+- **Faster bass and arp.** Hold the red knob in bass or arp and turn ochre: after 1/16 come 1/16t and 1/32. That's six and eight notes a beat. Swing, gate and length work at the new rates as at the old ones.
+
+Version 18 can't read a state saved at 1/16t or 1/32. Go back to 18 with one of them set and maestro starts afresh on C major and the first set. Your saved progressions don't hold a rate and stay as they are.
+
+Version 19 has run in atticusmas's emulator, op1emu, not on a unit, with open-field 0.49. The top row showed 1/16T and 1/32 in bass and in arp, the knob stopped at 1/32, and 1/32 was still set after a restart. At 1/32 the arp's notes came about 64 ms apart, half the spacing at 1/16. No faults in the log.
+
+The way back: version 18 is [`maestro.pack` at commit `62b817d`](https://github.com/LaP0573/open-field-packs/raw/62b817da6c10e38a71543a587ee6ca03c439efe4/maestro.pack).
 
 ## Version 18
 

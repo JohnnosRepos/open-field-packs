@@ -1,6 +1,14 @@
 {
   "changes": [
     {
+      "version": 19,
+      "date": "2026-12-14",
+      "items": [
+        "The bass and the arp go faster: hold the red knob and turn ochre past 1/16 to 1/16t and 1/32.",
+        "Version 18 does not read a state saved at 1/16t or 1/32 and starts afresh on C major and the first set. Saved progressions are not touched."
+      ]
+    },
+    {
       "version": 18,
       "date": "2026-12-10",
       "items": [
