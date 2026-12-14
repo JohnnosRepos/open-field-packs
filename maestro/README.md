@@ -1,10 +1,10 @@
 # maestro
 
-A chord sequencer for synth sounds. One key plays a whole chord, in the key you pick. The left half of the keyboard holds twelve chords from a library of chord sets; the right half suggests where to go next, or plays a melody over the chord. The screen shows what each key plays.
+A chord sequencer for synth and drum sounds. One key plays a whole chord, in the key you pick. The left half of the keyboard holds twelve chords from a library of chord sets; the right half suggests where to go next, or plays a melody over the chord. The screen shows what each key plays.
 
 ## Turning it on
 
-- On a synth sound, hold **shift** and press the **sequencer key**: the unit's list of sequencers. **MAESTRO** comes after the unit's own seven. Pick it.
+- On a synth or drum sound, hold **shift** and press the **sequencer key**: the unit's list of sequencers. Pick **MAESTRO**.
 - After every start the sequencer is off and the keys play plain notes. Press the sequencer key once and maestro's page comes up. Press it again for plain notes.
 
 ## The page
@@ -123,6 +123,14 @@ open-field 0.14 or later. From 0.19 melody mode redraws only what moved and runs
 A sound for each part needs open-field 0.40 or later. On an older release the rows offer CURRENT only, and every part plays on the sound you're on, as in version 11.
 
 The quick first opening needs open-field 0.43 or later, which finds the parts of a pack's picture at once.
+
+## Version 20
+
+New in 20: maestro is in the drum's list of sequencers too. On a drum sound, hold shift and press the sequencer key, and pick MAESTRO, as on a synth sound. There the parts on CURRENT play that drum's keys: each note is moved by octaves onto its 24 keys, as for a part sent to a drum sound in the settings, so a chord strikes several drum keys at once. Parts sent to a synth sound in the settings play there as usual. The synth and the drum can both have maestro chosen; only the one you're on plays. Nothing else changed, and your saves and the state are the files 19 wrote.
+
+Version 20 has run in atticusmas's emulator, op1emu, with open-field 0.50: MAESTRO in the drum's list, chords sounding on a drum kit, chord + bass with the bass on the same drum key as the chord's root, and a trip to the synth and back between chords. No faults in the log, and no note left out. An earlier build of it, without 19's faster rates, ran on a unit with open-field 0.50 beside 47 other packs: MAESTRO in the drum's list, its page on a drum sound, and chords played there.
+
+The way back: version 19 is [`maestro.pack` at commit `9150332`](https://github.com/LaP0573/open-field-packs/raw/915033292f407ce9f094436e2f57bae266885b02/maestro.pack). With it, a drum sound left on maestro goes back to endless.
 
 ## Version 19
 

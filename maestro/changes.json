@@ -1,6 +1,15 @@
 {
   "changes": [
     {
+      "version": 20,
+      "date": "2026-12-14",
+      "items": [
+        "Maestro is in the drum's list of sequencers too: on a drum sound, hold shift and press the sequencer key, then pick MAESTRO.",
+        "On a drum sound the parts on CURRENT play that drum's keys, each note moved by octaves onto its 24 keys, as for a part sent to a drum sound in the settings. Parts sent to a synth sound play there as before.",
+        "Your saves and the state are the files 19 wrote."
+      ]
+    },
+    {
       "version": 19,
       "date": "2026-12-14",
       "items": [

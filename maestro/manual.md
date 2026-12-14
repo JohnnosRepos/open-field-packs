@@ -1,13 +1,13 @@
 # maestro
 
-A chord sequencer for synth sounds. One key plays a whole chord, in the key you pick. The left half of the keyboard holds twelve chords from a library of chord sets; the right half suggests where to go next, or plays a melody over the chord. The screen shows what each key plays.
+A chord sequencer for synth and drum sounds. One key plays a whole chord, in the key you pick. The left half of the keyboard holds twelve chords from a library of chord sets; the right half suggests where to go next, or plays a melody over the chord. The screen shows what each key plays.
 
 ## Turn it on
 
 `shift` + `sequencer`
 
-1. On a synth sound, hold `shift` and press the `sequencer` key: the unit's list of sequencers.
-2. Pick **MAESTRO**. It comes after the unit's own seven.
+1. On a synth or drum sound, hold `shift` and press the `sequencer` key: the unit's list of sequencers.
+2. Pick **MAESTRO**.
 3. Press the `sequencer` key once: maestro's page comes up. Press it again for plain notes.
 
 > After every start the sequencer is off and the keys play plain notes, until you press the `sequencer` key.
@@ -100,6 +100,7 @@ Hold `ochre` until a line fills under the set's name. The save goes to the first
 
 - A save keeps the twelve chords with their own octaves and voicings, the key, **HUMANIZE**, **HOLD** and the play mode. The play modes' settings, the chords' octave and the layout stay as you have them.
 - Everything you set is kept over a restart. A voicing goes into **voicings.bin** beside **current.bin** in the **maestro-state** folder.
+- Going back to version 19: a drum sound left on maestro goes back to endless. Your saves and the state are as 19 wrote them.
 - Going back to version 18: if the bass's or the arp's rate is at 1/16t or 1/32, it starts afresh on C major and the first set. Saves keep no rate and are not touched.
 - Going back to version 17: it reads the state, a chord on a voicing taking the nearest of the seven steps. It skips a save that holds a voicing and leaves the file alone.
 - Going back to version 10: it skips a save that holds anything new to version 11 (an 11th or 13th, a chord's own octave, chord + bass) and leaves the file alone. If your current state holds any of them, a layout, or a cleared key as the last one you played, it starts afresh on C major and the first set. A few library sets now hold an 11th or a 13th, so a state on one of those starts afresh too.
@@ -164,7 +165,7 @@ The picks are kept over a restart, but not in your saves.
 
 ## Good to know
 
-- You choose maestro on a synth sound. Its parts can also play on a drum sound, picked in its settings (above).
+- You can choose maestro on a synth sound or a drum sound. On a drum sound the parts on **CURRENT** play that drum's keys: each note is moved by octaves onto its 24 keys, as for a part sent to a drum sound in the settings, so a chord strikes several drum keys at once. Parts sent to a synth sound in the settings play there as usual.
 - Without the pack, **MAESTRO** leaves the list. It changes nothing in the firmware. Your saves stay on the disk.
 - It needs open-field 0.14 or later. From 0.19 melody mode redraws only what moved and runs at full frame rate; on 0.14 to 0.18 the page is slower but the same. The start screen shows the release: 1.7.3 - open-field 0.19.
 - A sound for each part needs open-field 0.40 or later. On an older release the rows offer **CURRENT** only, and every part plays on the sound you're on, as in version 11.
