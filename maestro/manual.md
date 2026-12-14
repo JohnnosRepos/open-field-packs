@@ -86,7 +86,7 @@ hold `orange`
 Hold `orange` down and the top row shows the play mode's settings. Turn any knob, `orange` too, to set them; hold `shift` as well for more.
 
 - **chord**: `blue` the strum, 0 to 250 ms. `ochre` the order: low-high, high-low, alternate, outside-in, inside-out, random. **HUMANIZE** plays here.
-- **bass**: each chord you hold plays a bass line instead. `blue` the pattern: hold, pulse, root-fifth, octave, walk, 1-5-8-5, arpeggio, tresillo, offbeat. `ochre` the rate: 1/4, 1/8, 1/8t, 1/16. `grey` the swing, 0 to 100. `orange` the length, 10 to 100. With `shift`: `blue` the octave, -2 to 5; `ochre` the note it's built on: chord (the lowest note the chord voices, so under drop 2 or drop 3 the note that went down), root, 3rd, 5th or 7th. A fresh install starts on hold.
+- **bass**: each chord you hold plays a bass line instead. `blue` the pattern: hold, pulse, root-fifth, octave, walk, 1-5-8-5, arpeggio, tresillo, offbeat. `ochre` the rate: 1/4, 1/8, 1/8t, 1/16, 1/16t, 1/32. `grey` the swing, 0 to 100. `orange` the length, 10 to 100. With `shift`: `blue` the octave, -2 to 5; `ochre` the note it's built on: chord (the lowest note the chord voices, so under drop 2 or drop 3 the note that went down), root, 3rd, 5th or 7th. A fresh install starts on hold.
 - **chord + bass** (**+BASS** on the page): each chord sounds, and its bass line plays under it. The knobs set the bass as in bass mode. With `shift`: `blue` the bass's octave, `ochre` its note, `grey` the chord's strum, `orange` its order. They're the same settings as in the chord and bass modes: change one here and it's changed there too.
 - **arp**: the newest chord you hold plays one arpeggio. `blue` the pattern: up, down, up-down, converge, diverge, thumb, pinky, up in 3rds, random, shuffle, walk. `ochre` the rate, `grey` the swing, `orange` the gate, 5 to 100. With `shift`: `blue` the notes (chord, +9, power, shell, penta), `ochre` the octave (-2 to 2), `grey` the span (1 to 3 octaves), `orange` carry or restart at a new chord.
 
@@ -100,6 +100,7 @@ Hold `ochre` until a line fills under the set's name. The save goes to the first
 
 - A save keeps the twelve chords with their own octaves and voicings, the key, **HUMANIZE**, **HOLD** and the play mode. The play modes' settings, the chords' octave and the layout stay as you have them.
 - Everything you set is kept over a restart. A voicing goes into **voicings.bin** beside **current.bin** in the **maestro-state** folder.
+- Going back to version 18: if the bass's or the arp's rate is at 1/16t or 1/32, it starts afresh on C major and the first set. Saves keep no rate and are not touched.
 - Going back to version 17: it reads the state, a chord on a voicing taking the nearest of the seven steps. It skips a save that holds a voicing and leaves the file alone.
 - Going back to version 10: it skips a save that holds anything new to version 11 (an 11th or 13th, a chord's own octave, chord + bass) and leaves the file alone. If your current state holds any of them, a layout, or a cleared key as the last one you played, it starts afresh on C major and the first set. A few library sets now hold an 11th or a 13th, so a state on one of those starts afresh too.
 
