@@ -12,7 +12,7 @@ Up to four effects in a row on every synth and drum sound, and on the master. It
 
 It works the same on drum sounds.
 
-And on amp sounds: a synth sound of the unit's amp engine, the live input played as a sound. Pick **train** in its list the same way, and the wagons play after the amp, in their order, on what comes in at the input: spring, then beignet, after your guitar. The amp's own page and knobs are the unit's, as always. An amp sound's train has a sound's budget.
+And on amp sounds: a synth sound of the unit's amp engine, the live input played as a sound. Pick **train** in its list the same way, and the wagons play after the amp, in their order, on what comes in at the input: spring, then beignet, after your guitar. The amp's own page and knobs are the unit's, as always. An amp sound's train is held to the same room as any sound's.
 
 ## On the master
 
@@ -26,7 +26,7 @@ And on amp sounds: a synth sound of the unit's amp engine, the live input played
 
 The master has one train for the whole unit, as it has one master effect. It's kept in fx train's own file, and the master's pick of train is kept by open-field.
 
-The master's train has a budget of its own, a bit smaller than a sound's: spring then beignet fits, spring, mother and beignet doesn't. Its wagons run in two parts, before the master effect and after it, so any order works. It plays at the same time as the train of the sound you're playing.
+Its wagons run in two parts, before the master effect and after it, so any order works. It plays at the same time as the train of the sound you're playing, and both draw on the same processor time (below).
 
 ## On the train
 
@@ -38,7 +38,7 @@ The master's train has a budget of its own, a bit smaller than a sound's: spring
 
 The knobs:
 
-- **Turn**: choose the wagon's effect. The sound follows a moment after you stop turning. A name in grey is an effect that doesn't fit the budget (below).
+- **Turn**: choose the wagon's effect. The sound follows a moment after you stop turning. A name in grey is an effect there isn't room for (below).
 - **Tap**: open that wagon's effect page, with all its knobs, and T3 brings you back. On one of the unit's own effects, the lamp moves to that wagon. On another pack's effect you get that pack's own page for it instead: its knobs set that wagon only, and the lamp stays put. On an empty wagon nothing happens.
 - **Hold**: uncouple the wagon (it goes quiet and costs nothing) or couple it back.
 - **Shift + turn**: move the wagon one step along the train.
@@ -49,19 +49,21 @@ The knobs:
 
 All the unit's own effects except the vocoder (fazer only if you've unlocked it), plus every effect your other packs add (open-field 0.31 takes up to 128 of those in all, older releases 16), on any of the four wagons. The same effect can sit on two wagons, on a sound and on the master.
 
-The train has a processing budget, and each wagon counts what its effect really takes on your unit. fx train times each effect another pack adds while it plays and keeps the most it took, a level reached at least eight times within a second (so a lone spike doesn't count), plus an eighth to spare. Until an effect has played about five seconds with sound going into it, it counts what its pack says it needs, or more if it already took more. The measures are kept on the unit, so they last through a restart. The unit's own effects count fixed figures, measured on a unit at their heaviest.
+Each wagon counts what its effect really takes on your unit. fx train times each effect another pack adds while it plays and keeps the most it took, a level reached at least eight times within a second (so a lone spike doesn't count), plus an eighth to spare. Until an effect has played about five seconds with sound going into it, it counts what its pack says it needs, or more if it already took more. The measures are kept on the unit, so they last through a restart. The unit's own effects count fixed figures, measured on a unit at their heaviest.
+
+With open-field 0.51 (base 77) or later, the train has no budget of its own. open-field measures how much processor time the whole unit has left with everything that plays (the sound, its effects and LFO, every pack, the tape), and fx train refuses an effect only when the unit doesn't have the time it would add. Older releases: see below.
 
 When you turn onto an effect that won't fit, the knob stops on it anyway:
 
-- its name shows in grey under the wagon, FULL and the red needle show on the engine, and a line under the rails says what it needs and what the rest of the train leaves free, as a share of the budget: for example "needs 42%, 37% free";
+- its name shows in grey under the wagon, FULL and the red needle show on the engine, and a line under the rails says what it needs and what is free, as shares of the whole processor: for example "NEEDS 14%, 11% FREE". The need is what the new effect adds over the one the wagon has now. FREE is the same figure as FREE on the PERFS page in the unit's settings (shift + COM, T1, PERFS), and that page shows what takes the rest;
 - the wagon keeps the effect it had, and keeps playing it;
 - turn on to reach one that fits: it's picked as usual. Another that won't fit stops the knob again.
 
 A tap on that knob only ends the stop: the wagon's own name comes back, and a second tap opens its page. A press of another knob, a turn of another knob, moving a wagon, the saved trains' list or leaving the page ends it too.
 
-An uncoupled wagon costs nothing, so its knob never stops: choose any effect for it. The lamp's wagon is the exception: the unit's own effect switch can turn it on, so its knob still stops on an effect that won't fit. Coupling a wagon with a hold is held to the budget: if it won't fit, the wagon stays uncoupled and FULL shows for a second.
+An uncoupled wagon costs nothing, so its knob never stops: choose any effect for it. The lamp's wagon is the exception: the unit's own effect switch can turn it on, so its knob still stops on an effect that won't fit. Coupling a wagon with a hold is held to the same room: if it won't fit, the wagon stays uncoupled and FULL shows for a second.
 
-If an effect starts taking more while you play (a setting turned up, a busier part) and the train goes over its budget, fx train switches that wagon off at once, as a hold would: it goes quiet, the rest of the train plays on, and a red box such as "CUBE OFF: TOO HEAVY" shows at the top right of whatever screen you're on for about five seconds (FULL too, if the train is on the screen). The effect now counts what it just took, so coupling it back works only where that fits.
+With open-field 0.51 or later, if an effect starts taking more while you play (a setting turned up, a busier part) and the unit runs out of time, open-field switches off whatever overloads it, with a red box of its own on any screen, and the PERFS page says what it switched off. fx train leaves that to open-field and doesn't switch wagons off itself.
 
 Some packs' effects have extra settings beyond their four knobs (often on shift). If the pack is made to keep them per wagon, which open-field 0.26 made possible, each wagon keeps its own, in the sound (on the master, in fx train's own file) and in your saved trains. Otherwise they belong to the sound: two wagons with the same effect on one sound share them, and a saved train doesn't carry them.
 
@@ -95,7 +97,23 @@ Saved trains are files, 64 slots, in the `fx` folder in disk mode. Copy them to 
 
 A sound that was on train plays the effect that was under the lamp, as it was saved, and so does the master. Your saved trains stay on the disk.
 
-fx train 32 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on the newest release, and the start screen then shows its number, such as `1.7.3 - open-field 0.38`.
+fx train 33 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on the newest release, and the start screen then shows its number, such as `1.7.3 - open-field 0.38`.
+
+From 0.26 to 0.50, fx train 33 works exactly as 32: the train keeps a budget of its own (a bit smaller on the master), the percentages are shares of that budget, and fx train itself switches off a wagon that pushes the train past it, with a red box such as "CUBE OFF: TOO HEAVY".
+
+## Version 33
+
+With open-field 0.51 (base 77) or later:
+
+- fx train refuses an effect only when the whole unit has no time left for it, measured on the unit with everything that plays: the sound, its effects and LFO, every pack, the tape. Before, it held the train to a fixed budget of its own, whatever else the unit was doing.
+- The line under the rails, such as "NEEDS 14%, 11% FREE", gives shares of the whole processor. The need is what the new effect adds over the one the wagon has now, and FREE is the figure the PERFS page shows as FREE (shift + COM, T1, PERFS), where you can see what takes the rest.
+- fx train no longer switches wagons off by itself there. open-field watches the whole unit, switches off what overloads it with a red box of its own, and PERFS says what happened.
+
+Each wagon still counts its effect at what it measured, as in 32. On open-field 0.50 or older, 33 is 32 exactly.
+
+I've run 33 in atticusmas's emulator, op1emu, then on my own OP-1 Field with open-field 0.51 and 49 packs. On a sound's train with MOTHER and CHROMA, a third wagon was refused with NEEDS 14%, 11% FREE, and PERFS showed FREE 10% a few seconds later. A heavy test effect of mine, never published, was switched off by open-field, and PERFS named it.
+
+To go back, copy fx train 32 over it: [its file is at commit `62b817d`](https://raw.githubusercontent.com/LaP0573/open-field-packs/62b817da6c10e38a71543a587ee6ca03c439efe4/fx%20train.pack). Version 32 reads 33's sounds and saved trains as its own.
 
 ## Version 32
 

@@ -1,6 +1,15 @@
 {
   "changes": [
     {
+      "version": 33,
+      "date": "2026-12-14",
+      "items": [
+        "With open-field 0.51 or later, fx train refuses an effect only when the whole unit has no time left for it, measured on the unit with the sound, its effects and LFO, every pack and the tape counted, instead of against a fixed budget of the train's own.",
+        "The line under the rails, such as \"NEEDS 14%, 11% FREE\", gives shares of the whole processor: the need is what the new effect adds over the one the wagon has now, and FREE is the figure the PERFS page shows as FREE (shift + COM, T1, PERFS), where you can see what takes the rest.",
+        "With 0.51 or later, open-field switches off whatever overloads the unit, with a red box of its own, and PERFS says what happened, so fx train no longer switches wagons off itself. On open-field 0.50 or older, 33 is 32 exactly."
+      ]
+    },
+    {
       "version": 32,
       "date": "2026-12-11",
       "items": [
