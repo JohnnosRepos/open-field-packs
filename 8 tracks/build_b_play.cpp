@@ -167,6 +167,7 @@ extern "C" void op1f_track_gains_block() asm("op1f_track_gains_block");         
 extern "C" i32 op1f_track_gain[ALL_TRACKS] asm("op1f_track_gain");                                   // Q31 per track, 0x7fffffff while no pack joined
 // Step R72 (build_r72_ext_stages.cpp): a stage for each tape track, from any number of packs (op1f_ext_stage_join).
 // Run inside this call, so only while the tape moves: after tracks 5 to 8 are made, before they go into the sums.
+// Each call is timed there, and a stage whose call runs past 290,000 cycles is not called again until the next start.
 extern "C" volatile u32 op1f_ext_stage_joins asm("op1f_ext_stage_joins");                         // how many joined, 0 for none
 extern "C" void op1f_ext_stages_block(u32 count, i32* shares) asm("op1f_ext_stages_block");      // each joined stage in turn on the shares
 
@@ -381,6 +382,11 @@ extern "C" int op1f_read_block_ext(int speed, void* state, int rolling) {
 //     particular. Only 8 tracks writes them; a reader writes none of them.
 //   * A reader declares the three names weak (__attribute__((weak))), so that it loads where 8 tracks does not run:
 //     each name is 0 there, and tracks 5 to 8 add nothing to the sums.
+//   * Beside them, the joined stages' time (build_r72_ext_stages.cpp): op1f_ext_stage_cycles[k] and
+//     op1f_ext_stage_most[k], the cycles of place k's call in the last block and the most one call took, with
+//     op1f_ext_stage_card[k] (whose stage), op1f_ext_stage_joins (how many) and op1f_ext_stage_off (bit k: switched
+//     off for a call past 290,000 cycles). Written on the audio thread as the stages run, before the shares go into
+//     the sums; declared weak by a reader, as the three above.
 extern "C" i32 op1f_ext_share[EXT_TRACKS][2 * BLOCK_SAMPLES] asm("op1f_ext_share");
 extern "C" volatile u32 op1f_ext_share_blocks asm("op1f_ext_share_blocks");
 extern "C" volatile u32 op1f_ext_share_at[EXT_TRACKS] asm("op1f_ext_share_at");
