@@ -30,6 +30,8 @@ The master settings each tape keeps in `tape recall` 5 are [save mod](https://gi
 
 In `tape recall` 6, putting the master effect on in the unit's own order, so that a tape change no longer stops the unit after another pack's effect rode the master, is from [pull request 52](https://github.com/LaP0573/open-field-packs/pull/52), by [atticusmas](https://github.com/atticusmas); the note while the sounds load and the file work spread over more frames answer [issue 53](https://github.com/LaP0573/open-field-packs/issues/53), also by atticusmas.
 
+In `tape recall` 7, clearing the sounds of deleted tapes and the drum sounds' save spread over frames answer the rest of [issue 53](https://github.com/LaP0573/open-field-packs/issues/53), by [atticusmas](https://github.com/atticusmas).
+
 The audio of tracks 5 to 8 in the disk mode's `track_5.wav` to `track_8.wav`, in `8 tracks` 19, answers [issue 39](https://github.com/LaP0573/open-field-packs/issues/39) and is from [pull request 43](https://github.com/LaP0573/open-field-packs/pull/43), by [alexthescott](https://github.com/alexthescott).
 
 The simpler pages behind the setting LIGHT VISUALS, in `fx train` 30, `sidechain` 11, `lfo` 15 and `maestro` 17, are a contributor's work. In `lfo` 15 the knob-click guard is theirs too, and the fix for knob turns on another pack's effect page answers their report.

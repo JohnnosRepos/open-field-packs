@@ -10,7 +10,8 @@
 // first rename, and a start finishes it.
 //
 // It uses the base's calls alone (op1f_sound_load for version 1's files; base 58's op1f_sound_set_save,
-// op1f_sound_give and op1f_sound_set_load; the tape's value, the setting, the folder's files) and
+// op1f_sound_give and op1f_sound_set_load; the tape's value, the setting, the folder's files; for the tidy base 79's
+// op1f_tape_place, op1f_folders, op1f_list_in, op1f_remove_folder and names <sub>/<file>) and
 // names no place of the firmware. Everything happens in the frame function, on the display thread, at most one call
 // that writes on a file a frame (a set save, a marker written or removed, a file removed, or one write of the journal;
 // or four gives), so that the long ones stand alone in their frames (a drum set save took 87 to 135 ms on an emulated
@@ -35,6 +36,10 @@
 // (op1f_card_tape_recall, tape_recall.cpp), whose frame and changed functions call tape_sounds_part_frame and
 // tape_sounds_part_changed below. The key tape_sounds and the folder are as in tape sounds 2; the setting PER TAPE is
 // kept by the base under the pack's name, now tape recall's (on from the start).
+//
+// Tape recall 7 adds the tidy (below, "the tidy"): once a start, on base 79 (the marks op1f_tapes_1 and
+// op1f_sub_folders_1, taken as weak names), the sets of ids that no tape on the unit holds and the journal does not
+// name are removed (a deleted tape's set was never removed before). On an older base the pack is tape recall 6.
 
 #include "build_r6e_card.h"
 
@@ -49,6 +54,17 @@ typedef unsigned int u32;
 extern "C" const unsigned op1f_sounds_2;
 enum { SOUND_TAKE_FILE = OP1F_SOUND_TAKE_FILE };
 #endif
+
+// Base 79's tapes on the unit and sub folders, as weak names: on an older base the marks' addresses are 0 and none of
+// these is called (the tidy is left out).
+extern "C" const unsigned op1f_tapes_1 OP1F_NAMED("op1f_tapes_1") __attribute__((weak));
+extern "C" const unsigned op1f_sub_folders_1 OP1F_NAMED("op1f_sub_folders_1") __attribute__((weak));
+extern "C" int op1f_tape_place(const Op1fCard* card, unsigned place, const char* key, Op1fTapePlace* out, char* text, unsigned room)
+    OP1F_NAMED("op1f_tape_place") __attribute__((weak));
+extern "C" int op1f_folders(const Op1fCard* card, unsigned folder, char* names, unsigned room) OP1F_NAMED("op1f_folders") __attribute__((weak));
+extern "C" int op1f_list_in(const Op1fCard* card, unsigned folder, const char* sub, char* names, unsigned room) OP1F_NAMED("op1f_list_in")
+    __attribute__((weak));
+extern "C" int op1f_remove_folder(const Op1fCard* card, unsigned folder, const char* sub) OP1F_NAMED("op1f_remove_folder") __attribute__((weak));
 
 static const char LOG_FILE[] = "packs/tape_sounds.cpp";
 static const char KEPT[] = "tape_sounds";                 // the member of the tape's file (the keeps ask's key)
@@ -83,8 +99,20 @@ enum {
     STATE_VERSION = 3,
     KEPT_VERSION = 1,
     ID_MOST = 0x7fffffff,       // a value's whole numbers are 32-bit signed
-    CLEAN_NAMES = 32            // version 1's names of a tape: sixteen .json and sixteen .raw
+    CLEAN_NAMES = 32,           // version 1's names of a tape: sixteen .json and sixteen .raw
+    TIDY_MS = 10000,            // the tidy not before this (live)
+    PLACES = 8,                 // the unit's tape places
+    TIDY_MOST = 64,             // sets removed at most a start
+    JOURNAL_IDS = 11,           // journal_ids()
+    USED_ROOM = 24,             // the ids in use: eight places and the journal's eleven
+    PATH_MOST = 80,             // base 79: a name with a sub folder
+    PATH_ROOM = 96
 };
+
+// The tidy's phases, and the parts of a set's removal.
+enum { TIDY_WAIT = 0, TIDY_READ = 1, TIDY_FOLDERS = 2, TIDY_FILES = 3, TIDY_REMOVE = 4, TIDY_DONE = 5 };
+enum { PART_MARK = 0, PART_LIST = 1, PART_NAMES = 2, PART_V1 = 3, PART_FOLDER = 4 };
+enum { HAS_FOLDER = 1, HAS_MARK = 2 };
 
 enum { STEP_NONE = 0, STEP_SAVE = 1, STEP_GIVE = 2, STEP_LOAD = 3 };
 enum { HOW_NONE = 0, HOW_TAKE = 1, HOW_COPY = 2, HOW_V1 = 3 };
@@ -123,6 +151,14 @@ static struct {
     char probe[PROBE_ROOM];
     char list[LIST_ROOM];
     u32 note_on, note_at, note_tape, note_done, note_landed, note_newest;   // tape_sounds_part_landing's: newest slot + 1
+    // The tidy (tape recall 7): its phase; phase 1's next place, places holding a tape, loaded, the largest id, the tape
+    // loaded; the ids in use; the sets to remove (id, HAS_ bits, version 1's files: bit 2 slot + 1 for .raw), names
+    // past the 64, names left alone; the removal's set, part, round, names left of the folder's list and where.
+    u32 tidy, tidy_place, tidy_there, tidy_loaded, tidy_most, tidy_tape;
+    u32 used[USED_ROOM], used_n;
+    u32 tidy_ids[TIDY_MOST], tidy_has[TIDY_MOST], tidy_v1[TIDY_MOST], tidy_n, tidy_over, tidy_left, said_left;
+    u32 tidy_at, tidy_part, tidy_round, tidy_names, tidy_name_at;
+    u32 tidy_removed, tidy_failed, tidy_mark, tidy_sets, tidy_files;   // this set's files removed, not removed, its marker; all
 } ts;
 
 // ---------------------------------------------------------------- small helpers (no library)
@@ -131,6 +167,12 @@ static int may_say() {
     if (ts.lines >= (u32)LINES_MOST) return 0;
     ++ts.lines;
     return 1;
+}
+
+// The tidy sent back to its first phase (a step begun, a tape load told, the disk mode): nothing it read is carried
+// over; once done for this start it stays done.
+static void tidy_back() {
+    if (ts.tidy != (u32)TIDY_DONE) ts.tidy = TIDY_WAIT;
 }
 
 static u32 put_text(char* out, u32 at, const char* text) {
@@ -689,6 +731,7 @@ static void tape_told() {
         ts.fresh_was = 0;
     }
     if (bits & ((1u << OP1F_KEPT_LOADED) | (1u << OP1F_KEPT_MADE))) {
+        tidy_back();
         ts.load_waits = ts.last_load == (u32)OP1F_KEPT_MADE ? 2u : 1u;
         ts.set_waits = 0;
         ts.set_new = 0;
@@ -1129,6 +1172,7 @@ static void clean_frame() {
 }
 
 static void switch_begin(u32 from) {
+    tidy_back();
     ts.from = from;
     ts.to = ts.src = ts.how = ts.given = 0;
     ts.resumed = 0;
@@ -1182,6 +1226,413 @@ static void retake_frame() {
         op1f_log(2, LOG_FILE, 60, "tape sounds: tape %u's own sounds asked again with TAKE%s", ts.owner, slots_text(ts.owed, 1));
 }
 
+// ---------------------------------------------------------------- the tidy (tape recall 7, base 79)
+
+// Once a start, while nothing else is to do (tidy_ready), the sets of ids no tape on the unit holds and the journal
+// does not name are removed: a deleted tape's set (its entry gone from the tape list; its file, which still holds its
+// id, is never read). Phase 1 reads the eight places of the unit's tape list, one a frame (OP1F_NOT_NOW: again at the
+// next frame; any other error, or a list of other than eight places, stops the tidy for this start; a place holds a
+// tape when the base says `there`, by its label in the unit's index): the ids in use are every place's that holds a tape, and
+// the journal's own (journal_ids); the place loaded must read the pack's own tape; an id read from `next` on raises
+// `next` (and the guard) as tape_loaded() does. Phase 2 lists the sub folders t<N> and the files t<N>.set and version
+// 1's t<N>-sK/t<N>-dK (.json, .raw), N as put_number writes it: a set to remove is an id below `next` not in use, at
+// most 64 a start; any other name is left alone. Phase 3, a set at a time, each call through may_file(): the marker,
+// then each file op1f_list_in lists in t<N>/, then version 1's files, then the folder (one holding entries afterwards
+// is listed and emptied once more, then left). A step begun, a tape load told or the disk mode sends the tidy back to
+// phase 1 (tidy_back), and so does an id of the journal phase 1 did not take; nothing of the journal changes but
+// `next` and the guard, so that a cut leaves the next start to do it again.
+
+static int tidy_base() {
+    return &op1f_tapes_1 != 0 && &op1f_sub_folders_1 != 0;
+}
+
+static void tidy_stop() {
+    ts.tidy = TIDY_DONE;
+}
+
+static int tidy_used(u32 id) {
+    for (u32 k = 0; k < ts.used_n; ++k)
+        if (ts.used[k] == id) return 1;
+    return 0;
+}
+
+// 1 when id is among the ids in use (0 when there is no room: the tidy then stops).
+static int tidy_use(u32 id) {
+    if (!id || tidy_used(id)) return 1;
+    if (ts.used_n >= (u32)USED_ROOM) return 0;
+    ts.used[ts.used_n++] = id;
+    return 1;
+}
+
+// The journal's own ids: the tape loaded, the owner, the last read, one just given and what its tape read before, a
+// copy and its original, a value waiting to be set, the switch's three.
+static u32 journal_ids(u32* ids) {
+    u32 n = 0;
+    ids[n++] = ts.tape;
+    ids[n++] = ts.owner;
+    ids[n++] = ts.seen;
+    ids[n++] = ts.fresh;
+    ids[n++] = ts.fresh_was;
+    ids[n++] = ts.copy_to;
+    ids[n++] = ts.copy_from;
+    ids[n++] = ts.set_waits ? ts.set_id : 0u;
+    ids[n++] = ts.from;
+    ids[n++] = ts.to;
+    ids[n++] = ts.src;
+    return n;
+}
+
+// 1 when nothing else is to do: the first tape read done, no step, nothing owed, no version-1 clean, state.txt gone, no
+// tape load or value set waiting, the tape loaded known, 10 s after the start.
+static int tidy_ready() {
+    return ts.first_read && !ts.step && !ts.owed && !ts.clean_id && !ts.old_state && !ts.load_waits && !ts.set_waits && ts.tape &&
+           ts.live >= (u32)TIDY_MS;
+}
+
+// 1 when what phase 1 read no longer holds: another tape loaded, or an id of the journal it did not take.
+static int tidy_moved() {
+    if (ts.tape != ts.tidy_tape) return 1;
+    u32 ids[JOURNAL_IDS];
+    u32 n = journal_ids(ids);
+    for (u32 k = 0; k < n; ++k)
+        if (ids[k] && !tidy_used(ids[k])) return 1;
+    return 0;
+}
+
+// 1 when a and b are the same text.
+static int same_text(const char* a, const char* b) {
+    while (*a && *a == *b) {
+        ++a;
+        ++b;
+    }
+    return *a == *b;
+}
+
+// The id N of a name that begins t<N>, N as put_number writes it (no leading zero, 1 to ID_MOST), what follows into
+// *rest; 0 for any other name.
+static u32 name_id(const char* p, const char** rest) {
+    if (p[0] != 't' || p[1] < '1' || p[1] > '9') return 0;
+    u32 v = 0;
+    const char* q = take_number(p + 1, &v);
+    if (!q || v > (u32)ID_MOST) return 0;
+    *rest = q;
+    return v;
+}
+
+// Version 1's file of what follows t<N>: -sK or -dK (K 0 to 7) and .json or .raw: its bit (2 slot + 1 for .raw), or -1.
+static int v1_bit(const char* rest) {
+    if (rest[0] != '-' || (rest[1] != 's' && rest[1] != 'd') || rest[2] < '0' || rest[2] > '7') return -1;
+    int slot = (rest[1] == 'd' ? 8 : 0) + (rest[2] - '0');
+    if (same_text(rest + 3, ".json")) return slot * 2;
+    if (same_text(rest + 3, ".raw")) return slot * 2 + 1;
+    return -1;
+}
+
+// A set to remove: an id below next that is not in use (one at or above next is left alone and counted).
+static void tidy_candidate(u32 id, u32 has, u32 v1) {
+    if (tidy_used(id)) return;
+    if (id >= ts.next) {
+        ++ts.tidy_left;
+        return;
+    }
+    for (u32 k = 0; k < ts.tidy_n; ++k) {
+        if (ts.tidy_ids[k] != id) continue;
+        ts.tidy_has[k] |= has;
+        ts.tidy_v1[k] |= v1;
+        return;
+    }
+    if (ts.tidy_n >= (u32)TIDY_MOST) {
+        ++ts.tidy_over;
+        return;
+    }
+    ts.tidy_ids[ts.tidy_n] = id;
+    ts.tidy_has[ts.tidy_n] = has;
+    ts.tidy_v1[ts.tidy_n] = v1;
+    ++ts.tidy_n;
+}
+
+static void tidy_begin() {
+    ts.tidy = TIDY_READ;
+    ts.tidy_place = ts.tidy_there = ts.tidy_loaded = ts.tidy_most = ts.tidy_tape = 0;
+    ts.used_n = ts.tidy_n = ts.tidy_over = ts.tidy_left = 0;
+    ts.tidy_at = ts.tidy_part = ts.tidy_round = ts.tidy_names = ts.tidy_name_at = 0;
+    ts.tidy_removed = ts.tidy_failed = ts.tidy_mark = 0;
+}
+
+// Phase 1: one place a frame.
+static void tidy_read() {
+    Op1fTapePlace at;
+    char text[TEXT_ROOM];
+    u32 p = ts.tidy_place;
+    at.places = at.there = at.loaded = 0;
+    at.label[0] = 0;
+    int got = op1f_tape_place(&op1f_card_tape_recall, p, KEPT, &at, text, (unsigned)TEXT_ROOM - 1u);
+    if (got == OP1F_NOT_NOW) return;
+    if (got < 0 || got > (int)TEXT_ROOM - 1) {
+        tidy_stop();
+        if (may_say()) op1f_log(2, LOG_FILE, 70, "tape sounds: tidy: tape place %u not read (answer %d): no set removed at this start", p, got);
+        return;
+    }
+    if (at.places != (u32)PLACES) {                       // not the tape list the unit keeps: nothing is decided from it
+        tidy_stop();
+        if (may_say()) op1f_log(2, LOG_FILE, 80, "tape sounds: tidy: the tape list answers %u places, not %u: no set removed at this start", at.places, (u32)PLACES);
+        return;
+    }
+    if (at.there) {
+        u32 id = 0;
+        ++ts.tidy_there;
+        if (got > 0) {
+            text[got] = 0;
+            id = read_id(text);
+            if (!id) {                                    // not a value of ours: what it names is not known
+                tidy_stop();
+                if (may_say()) op1f_log(2, LOG_FILE, 71, "tape sounds: tidy: tape place %u holds a value tape recall does not write (%d bytes): no set removed at this start", p, got);
+                return;
+            }
+        }
+        if (at.loaded) {
+            ++ts.tidy_loaded;
+            if (id != ts.tape) {
+                tidy_stop();
+                if (may_say()) op1f_log(2, LOG_FILE, 72, "tape sounds: tidy: the tape loaded (place %u) reads id %u, not %u: no set removed at this start", p, id, ts.tape);
+                return;
+            }
+        }
+        if (id) {
+            if (!tidy_use(id)) {
+                tidy_stop();
+                return;
+            }
+            if (id > ts.tidy_most) ts.tidy_most = id;
+        }
+    }
+    if (++ts.tidy_place < (u32)PLACES) return;
+    if (!ts.tidy_there || !ts.tidy_loaded) {
+        tidy_stop();
+        if (may_say()) op1f_log(2, LOG_FILE, 73, "tape sounds: tidy: %u places hold a tape, %u of them loaded: no set removed at this start", ts.tidy_there, ts.tidy_loaded);
+        return;
+    }
+    u32 ids[JOURNAL_IDS];
+    u32 n = journal_ids(ids);
+    for (u32 k = 0; k < n; ++k)
+        if (!tidy_use(ids[k])) {
+            tidy_stop();
+            return;
+        }
+    if (ts.tidy_most >= ts.next) {                        // as tape_loaded(): never given again, below the guard if one is set
+        if (ts.guard) ts.guard = ts.tidy_most + 1u;
+        ts.next = ts.tidy_most + 1u;
+        if (may_say()) op1f_log(3, LOG_FILE, 74, "tape sounds: tidy: a tape on the unit holds id %u: next id %u", ts.tidy_most, ts.next);
+    }
+    ts.tidy_tape = ts.tape;
+    ts.tidy = TIDY_FOLDERS;
+}
+
+// Phase 2: the sub folders t<N>.
+static void tidy_folders() {
+    int n = op1f_folders(&op1f_card_tape_recall, (unsigned)FOLDER, ts.list, (unsigned)LIST_ROOM);
+    if (n == OP1F_NOT_NOW) return;
+    if (n < 0) {
+        tidy_stop();
+        if (may_say()) op1f_log(2, LOG_FILE, 75, "tape sounds: tidy: the sub folders not listed (answer %d): no set removed at this start", n);
+        return;
+    }
+    const char* p = ts.list;
+    for (int k = 0; k < n; ++k) {
+        const char* rest = 0;
+        u32 id = name_id(p, &rest);
+        if (id && !*rest) tidy_candidate(id, (u32)HAS_FOLDER, 0);
+        else ++ts.tidy_left;
+        while (*p) ++p;
+        ++p;
+    }
+    ts.tidy = TIDY_FILES;
+}
+
+// Phase 2: the markers t<N>.set and version 1's files.
+static void tidy_files() {
+    int n = op1f_list(&op1f_card_tape_recall, (unsigned)FOLDER, ts.list, (unsigned)LIST_ROOM);
+    if (n == OP1F_NOT_NOW) return;
+    if (n < 0) {
+        tidy_stop();
+        if (may_say()) op1f_log(2, LOG_FILE, 76, "tape sounds: tidy: the folder not listed (answer %d): no set removed at this start", n);
+        return;
+    }
+    const char* p = ts.list;
+    for (int k = 0; k < n; ++k) {
+        const char* rest = 0;
+        u32 id = name_id(p, &rest);
+        int bit = id ? v1_bit(rest) : -1;
+        if (id && same_text(rest, ".set")) tidy_candidate(id, (u32)HAS_MARK, 0);
+        else if (bit >= 0) tidy_candidate(id, 0, 1u << bit);
+        else if (!same_text(p, JOURNAL[0]) && !same_text(p, JOURNAL[1]) && !same_text(p, STATE_FILE)) ++ts.tidy_left;
+        while (*p) ++p;
+        ++p;
+    }
+    if ((ts.tidy_left || ts.tidy_over) && !ts.said_left) {
+        ts.said_left = 1;
+        if (may_say())
+            op1f_log(3, LOG_FILE, 77, "tape sounds: tidy: %u names left alone (not a set's, or an id from %u on); %u names of sets past the first %u, left for a later start",
+                     ts.tidy_left, ts.next, ts.tidy_over, (u32)TIDY_MOST);
+    }
+    ts.tidy = TIDY_REMOVE;
+}
+
+// t<N> into out.
+static void sub_name(char* out, u32 id) {
+    out[0] = 't';
+    out[put_number(out, 1, id)] = 0;
+}
+
+// The set at tidy_at done: its line, then the next.
+static void tidy_set_done(const char* folder, int answer) {
+    u32 id = ts.tidy_ids[ts.tidy_at];
+    if (ts.tidy_removed || ts.tidy_mark || folder[0] == 'r') ++ts.tidy_sets;
+    ts.tidy_files += ts.tidy_removed;
+    if (may_say())
+        op1f_log(ts.tidy_failed || folder[0] == 'l' ? 2 : 3, LOG_FILE, 78, "tape sounds: tidy: tape %u's set (no tape holds it): marker %s, %u files removed, %u not, folder %s (answer %d)", id,
+                 ts.tidy_mark ? "removed" : "none", ts.tidy_removed, ts.tidy_failed, folder, answer);
+    ++ts.tidy_at;
+    ts.tidy_part = PART_MARK;
+    ts.tidy_round = 0;
+    ts.tidy_names = 0;
+    ts.tidy_removed = ts.tidy_failed = ts.tidy_mark = 0;
+}
+
+// Phase 3: one call a frame, alone in it.
+static void tidy_remove() {
+    char name[PATH_ROOM];
+    for (;;) {
+        if (ts.tidy_at >= ts.tidy_n) {
+            tidy_stop();
+            if (may_say())
+                op1f_log(3, LOG_FILE, 79, "tape sounds: tidy: %u places read, %u ids in use, %u sets removed (%u files)", (u32)PLACES, ts.used_n, ts.tidy_sets, ts.tidy_files);
+            return;
+        }
+        u32 c = ts.tidy_at, id = ts.tidy_ids[c];
+        if (ts.tidy_part == (u32)PART_MARK) {
+            if (!(ts.tidy_has[c] & (u32)HAS_MARK)) {
+                ts.tidy_part = PART_LIST;
+                continue;
+            }
+            if (!may_file()) return;
+            mark_name(name, id);
+            int answer = op1f_remove(&op1f_card_tape_recall, (unsigned)FOLDER, name);
+            if (answer == OP1F_NOT_NOW) return;
+            if (answer != 0 && answer != OP1F_NO_FILE) {      // the marker stays: its set is left whole
+                ts.tidy_has[c] = 0;
+                ts.tidy_v1[c] = 0;
+                tidy_set_done("left with its marker", answer);
+                return;
+            }
+            ts.tidy_mark = answer == 0 ? 1u : 0u;
+            ts.tidy_part = PART_LIST;
+            return;
+        }
+        if (ts.tidy_part == (u32)PART_LIST) {
+            if (!(ts.tidy_has[c] & (u32)HAS_FOLDER)) {
+                ts.tidy_part = PART_V1;
+                continue;
+            }
+            if (!may_file()) return;
+            sub_name(name, id);
+            int n = op1f_list_in(&op1f_card_tape_recall, (unsigned)FOLDER, name, ts.list, (unsigned)LIST_ROOM);
+            if (n == OP1F_NOT_NOW) return;
+            if (n < 0) {                                      // gone (OP1F_NO_FILE), or not listed: the folder left as it is
+                if (n != OP1F_NO_FILE) ++ts.tidy_failed;
+                ts.tidy_has[c] &= ~(u32)HAS_FOLDER;
+                ts.tidy_part = PART_V1;
+                return;
+            }
+            ts.tidy_names = (u32)n;
+            ts.tidy_name_at = 0;
+            ts.tidy_part = PART_NAMES;
+            return;
+        }
+        if (ts.tidy_part == (u32)PART_NAMES) {
+            if (!ts.tidy_names) {
+                ts.tidy_part = PART_V1;
+                continue;
+            }
+            const char* f = ts.list + ts.tidy_name_at;
+            u32 len = 0;
+            while (f[len]) ++len;
+            sub_name(name, id);
+            u32 at = 0;
+            while (name[at]) ++at;
+            if (at + 1u + len > (u32)PATH_MOST) {             // past the base's names: left
+                ++ts.tidy_failed;
+                ts.tidy_name_at += len + 1u;
+                --ts.tidy_names;
+                continue;
+            }
+            if (!may_file()) return;
+            name[at++] = '/';
+            for (u32 k = 0; k <= len; ++k) name[at + k] = f[k];
+            int answer = op1f_remove(&op1f_card_tape_recall, (unsigned)FOLDER, name);
+            if (answer == OP1F_NOT_NOW) return;
+            if (answer == 0) ++ts.tidy_removed;
+            else if (answer != OP1F_NO_FILE) ++ts.tidy_failed;
+            ts.tidy_name_at += len + 1u;
+            --ts.tidy_names;
+            return;
+        }
+        if (ts.tidy_part == (u32)PART_V1) {
+            u32 v = ts.tidy_v1[c];
+            if (!v) {
+                ts.tidy_part = PART_FOLDER;
+                continue;
+            }
+            u32 k = 0;
+            while (!(v & (1u << k))) ++k;
+            if (!may_file()) return;
+            v1_name(name, id, k >> 1, (k & 1u) ? ".raw" : ".json");
+            int answer = op1f_remove(&op1f_card_tape_recall, (unsigned)FOLDER, name);
+            if (answer == OP1F_NOT_NOW) return;
+            if (answer == 0) ++ts.tidy_removed;
+            else if (answer != OP1F_NO_FILE) ++ts.tidy_failed;
+            ts.tidy_v1[c] &= ~(1u << k);
+            return;
+        }
+        if (!(ts.tidy_has[c] & (u32)HAS_FOLDER)) {             // PART_FOLDER
+            tidy_set_done("none", 0);
+            continue;
+        }
+        if (!may_file()) return;
+        sub_name(name, id);
+        int answer = op1f_remove_folder(&op1f_card_tape_recall, (unsigned)FOLDER, name);
+        if (answer == OP1F_NOT_NOW) return;
+        if (answer > 0 && !ts.tidy_round) {                   // entries in it still: listed and emptied once more
+            ts.tidy_round = 1;
+            ts.tidy_part = PART_LIST;
+            return;
+        }
+        tidy_set_done(answer == 0 || answer == OP1F_NO_FILE ? "removed" : "left", answer);
+        return;
+    }
+}
+
+// The tidy's frame, from idle() when it has nothing else to do.
+static void tidy_frame() {
+    if (ts.tidy == (u32)TIDY_DONE || !tidy_base()) return;
+    if (!tidy_ready()) {
+        tidy_back();
+        return;
+    }
+    if (ts.tidy == (u32)TIDY_WAIT) tidy_begin();
+    if (ts.tidy == (u32)TIDY_READ) {
+        tidy_read();
+        return;
+    }
+    if (tidy_moved()) {
+        tidy_back();
+        return;
+    }
+    if (ts.tidy == (u32)TIDY_FOLDERS) tidy_folders();
+    else if (ts.tidy == (u32)TIDY_FILES) tidy_files();
+    else tidy_remove();
+}
+
 static void idle() {
     if (!ts.first_read) return;                           // nothing before the first tape read since the start
     if (ts.old_state && !state_open()) {                  // the older versions' state.txt, once the journal is on disk twice
@@ -1220,21 +1671,31 @@ static void idle() {
         clean_frame();
         return;
     }
-    if (!on) return;
+    if (!on) {
+        tidy_frame();                                     // nothing else to do: the tidy's turn
+        return;
+    }
     if (!ts.owner) {                                      // nobody's: the sounds playing become the tape's, once known
-        if (!ts.tape) return;
+        if (!ts.tape) {
+            tidy_frame();
+            return;
+        }
         if (ts.tape < ts.guard) {                         // a journal lost: its folder may hold what plays nowhere
             if (!ts.said_guard) {
                 ts.said_guard = 1;
                 if (may_say()) op1f_log(2, LOG_FILE, 55, "tape sounds: tape %u is from before the journal was lost: the slots stay no tape's until a tape from id %u on", ts.tape, ts.guard);
             }
+            tidy_frame();
             return;
         }
         ts.owner = ts.tape;
         if (may_say()) op1f_log(3, LOG_FILE, 52, "tape sounds: the sounds playing are tape %u's", ts.tape);
         return;
     }
-    if (!ts.tape || ts.owner == ts.tape) return;
+    if (!ts.tape || ts.owner == ts.tape) {
+        tidy_frame();
+        return;
+    }
     if (may_say()) op1f_log(3, LOG_FILE, 53, "tape sounds: a switch from tape %u (tape %u loaded)", ts.owner, ts.tape);
     switch_begin(ts.owner);
 }
@@ -1257,7 +1718,10 @@ extern "C" void tape_sounds_part_frame(const Op1fFrame* now) {
     ts.last_ms = now->ms;
     if (!disk && !ts.last_disk) ts.live += passed;        // the disk mode's time counts toward no limit
     ts.last_disk = disk;
-    if (disk) return;
+    if (disk) {
+        tidy_back();
+        return;
+    }
     if (now->mode == 0u) ts.instrument = 0;               // the instrument last shown: the loads' order
     else if (now->mode == 1u) ts.instrument = 1;
     ts.write_failed = 0;
