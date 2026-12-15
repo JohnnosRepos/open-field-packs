@@ -4,8 +4,8 @@ A level for each tape track that changes along the tape. You put marks on a trac
 
 ## Getting there
 
-- On the tape screen, **hold the tape key**. The reels make way for the selected track's level line, and a big number shows its level at the head.
-- **T1 to T4** pick the track first. With 8 tracks, hold tape and press T1 to T4 for tracks 5 to 8.
+- On the tape screen, **hold the tape key**. After half a second the reels make way for the selected track's level line, and a big number shows its level at the head. Turn blue, grey or red, or press red, and it comes up right away.
+- **T1 to T4** pick the track first. With 8 tracks, hold tape and press T1 to T4 for tracks 5 to 8. A quick hold like that leaves the reels where they are.
 
 ## Knobs, with the tape key held
 
@@ -39,6 +39,7 @@ With the tape key up, each mark is a small notch on its track's lane. It leans t
 - On its own it covers tracks 1 to 4, and all eight with 8 tracks 17 or newer. With an older 8 tracks it covers tracks 1 to 4 only, until you update 8 tracks. Without 8 tracks it needs base 56 or newer to change the sound: on an older base the marks are still set and kept, but the sound stays as it is, and the held view says NEEDS BASE 56 at the top right.
 - Take 8 tracks off and the marks on tracks 5 to 8 stay with the tape: they are not shown and not heard, and they come back when 8 tracks does. They still count toward the 128, and toward the ride's 120, so FULL can come up with fewer marks on the screen than that.
 - It runs alongside sidechain: a track can be ducked and follow its marks at once.
+- With 8 tracks, holding tape and turning blue jumps between marks. On its own, 8 tracks uses that turn for the selected track's volume, so set the volume in the mixer instead. Holding tape and turning ochre still sets the pan.
 - If another pack moves the tracks around on the tape screen, the marks follow them, as long as that pack says where it draws them (base 55 or newer).
 - With a theme that draws the tracks in other places, the marks stand where the tracks would be without it, until the theme says where it draws them. With 8 tracks under the CONSOLE theme of themes 20, a mark on track 2 shows on the theme's track 6.
 - The tape's own undo and redo (hold tape, press an arrow) leave the marks as they are.
@@ -49,12 +50,20 @@ If your pack redraws the tape screen, it can draw the level page in its own styl
 
 | Name | What it gives you |
 | --- | --- |
-| `op1f_tape_auto_page(&page)` | What the page shows in this frame, and 1 while it's up: the selected track, the big number, the fade under it (0 is CUT, -1 none), CLEAR?, FULL, a ride, the level where the head crosses the line, and which mark the number is of. |
+| `op1f_tape_auto_page(&page)` | What the page shows in this frame, and 1 while it's up (since 14, from half a second into the hold, or from a turn of blue, grey or red or a press of red): the selected track, the big number, the fade under it (0 is CUT, -1 none), CLEAR?, FULL, a ride, the level where the head crosses the line, and which mark the number is of. |
 | `op1f_tape_auto_marks(track, out, most)` | A track's marks, in order along the tape, and how many it has. Each one has its place and its fade's length in tape frames, the level it starts from and the level it goes to. |
 | `op1f_tape_auto_column(at)` | The screen column tape automation itself draws a place of the tape at, at the tape screen's zoom of the moment. |
 | `op1f_tape_auto_draw(what, now->frame)` | Tells tape automation you draw the level page (`OP1F_TAPE_AUTO_PAGE`), the marks' notches on the tracks (`OP1F_TAPE_AUTO_NOTCHES`), or both, in this frame, so it leaves its own out. |
 
 Call them from your frame function or a late function. Say `op1f_tape_auto_draw` in every frame you draw. Said from your frame function on open-field 0.40 or newer, it keeps tape automation's own drawing out of that very frame; on older open-field, or said from a late function, it's a frame late both ways: the first frame still shows tape automation's under your paint, and the frame after your last saying still leaves its own out. Only the drawing moves to you; the knobs, the marks and the sound stay tape automation's. The marks come in tape frames (44,100 a second from the tape's start) rather than screen columns, because your theme may lay the tape out at its own scale; `op1f_tape_auto_column` gives you the column tape automation would use. Don't list tape automation in your recipe's `works_with`: the weak names are all you need, and an interface number there would keep your pack from loading beside another version. The comments in the header are the whole contract.
+
+## Version 14
+
+Holding tape to pick a track no longer flashes the level page. With 8 tracks, holding tape and pressing T2 to pick track 6 brought the page up over the reels the moment tape went down, and over the tracks' lanes where another pack draws them, as if tape automation had taken the key ([issue #67](https://github.com/LaP0573/open-field-packs/issues/67)). Now the page waits: it comes up once you've held tape for half a second, or as soon as you turn blue, grey or red, or press red, before that. Ochre doesn't bring it up, since with 8 tracks it's the track's pan. The knobs still act right away, and everything else works as in 13. A theme that draws the page itself gets the same timing from `op1f_tape_auto_page`.
+
+Version 14 has run in an emulator of the unit on open-field 0.51 with 8 tracks 21. Tape and T2 picked track 6 with the reels still showing at 150 and 400 ms, and the page was up at 650 ms. A quick tape and T1 showed no page at all. A turn of red or blue brought it up at once, a turn of ochre didn't. Jumping between marks still worked, and there were no faults in the log. It hasn't been on a unit yet.
+
+To go back, copy tape automation 13 over it: [its file is at commit `badc2da`](https://github.com/LaP0573/open-field-packs/raw/badc2da4cd86322de6bcedb7073d95a9777a1022/tape%20automation.pack).
 
 ## Version 13
 

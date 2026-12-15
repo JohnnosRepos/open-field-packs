@@ -1,7 +1,7 @@
 // The pack tape automation (`levels` until version 8): its display-thread unit. With the TAPE key held on the
 // stock tape screen, the red knob shapes a level mark on the selected track at the tape's head, the grey knob its
 // fade, a click of the red knob drops it; the marks are painted on the tape screen, and the level line of the
-// selected track over it while the key is held.
+// selected track over it while the key is held (version 14: from half a second into the hold, or a knob's use).
 //
 //   * levels_input (the card's input) may come on another thread: it only sets its own words and calls nothing but
 //     the firmware's move, for the blue knob (version 12); it reads the rest, never writes it;
@@ -106,6 +106,15 @@
 // and level, and change nothing but the view read and the sayings. Nothing else changed: keys, marks, sound, files,
 // the plain view's pixels.
 //
+// Version 14 (open-field-packs issue 67): the level view waits. The TAPE key held to pick a track (with T1
+// to T4) no longer flashes the view over the reels. A hold starts at the first frame that sees the key down, its ms
+// kept (state.hold_ms); the view is painted, and op1f_tape_auto_page says it up, once the hold has lasted HOLD_MS, or
+// at once from the frame in which a knob that acts was used in it: a turn of the blue, grey or red knob (counted apart
+// in acts_total; the second knob's turns are passed on, 8 tracks' pan, and do not bring it up), a click of the red
+// knob, or shift and a press of it. Once up it stays up until the key comes up; the next hold waits again. Both read
+// the one decision (state.paint_held, step 6). Nothing else changed: the knobs act at once as before, the notches,
+// the keeping, the lines, the popup's rule, the view's pixels.
+//
 // Written straight for OS 1.7.3. No floats (the tempo's float and the screen's two are read as their bits), nothing
 // divided but by a power of two, no 64-bit arithmetic, no call of a runtime.
 
@@ -179,6 +188,7 @@ enum { FULL_BOX_X = 142, FULL_BOX_Y = 104, FULL_BOX_W = 54, FULL_BOX_H = 22 };
 // HEAD_TOP. VIEW_BYTES_RULER: a record that holds the ruler (base 61's 64 bytes).
 enum { VIEW_TOP = 21, VIEW_BOTTOM = 148, HEAD_TOP = 24, VIEW_BYTES_RULER = 64 };
 enum { CLEAR_MS = 3000 };                              // version 12: the clear stays armed this long
+enum { HOLD_MS = 500 };                                // version 14: a hold this long shows the level view
 static const char CLEAR_TEXT[] = "CLEAR?";             // in the fade's text's place, its letters and colour
 static const u32 FRAMES_MOST = LEVELS_TICKS * LEVELS_TICK;   // a place at or past this is held to 0
 
@@ -244,6 +254,8 @@ static volatile u32 turns_total;                       // version 12: turns of a
 static volatile i32 blue_total, blue_used;             // version 12: the blue knob's turns while held, 1024 a detent,
                                                        // and of them the whole detents used, both the input's alone
 static volatile u32 jumps_total;                       // version 12: the firmware's moves the input made (the jumps)
+static volatile u32 acts_total;                        // version 14: turns of the blue, grey and red knobs while held
+                                                       // (the level view shown at once; the second knob's not counted)
 
 // The frame function's own.
 static struct {
@@ -269,6 +281,9 @@ static struct {
                                                        // said at all, the frame of the latest saying, and 1 when it
                                                        // came after picture had run for that very frame
     u32 pictured, picture_frame;                       // version 13: picture has run, and for which frame
+    u32 hold_on, hold_ms, hold_shown;                  // version 14: a hold timed, the ms of its first frame, and 1
+                                                       // once its level view is shown (HOLD_MS passed or a knob used)
+    u32 acts_used;                                     // version 14: of acts_total, the turns seen
 } state;
 
 // Version 7: the tape view as read at this frame (read_view): each part the base's record when a pack said it, else
@@ -296,6 +311,8 @@ static struct {
 // head), or the last of them when there are fewer; the other way: the n-th before it, at < head standing, at +
 // PREV_GRACE <= head playing. None that way, a scrub, a track not here (tracks 5 to 8 without 8 tracks, or before the
 // first frame): no move. The turn is taken while the key is held either way, and counted in turns_total.
+// Version 14: a turn of the blue, grey or red knob is counted in acts_total too (the level view shown at once); a turn
+// of the second knob, passed on, is not.
 extern "C" int levels_input(const Op1fInput* e) OP1F_NAMED("levels_input");
 extern "C" int levels_input(const Op1fInput* e) {
     if (e->bytes < (u32)INPUT_LEVEL_2) return 0;
@@ -309,9 +326,10 @@ extern "C" int levels_input(const Op1fInput* e) {
     if (!held) return 0;
     if (e->what == (u32)OP1F_TURN) {
         turns_total = turns_total + 1u;                // version 12: any knob's turn, counted only (the clear's end)
-        if (e->key == (u32)KNOB_GREY) { grey_total = grey_total + e->turn; return 1; }
-        if (e->key == (u32)KNOB_RED) { red_total = red_total + e->turn; return 1; }
+        if (e->key == (u32)KNOB_GREY) { grey_total = grey_total + e->turn; acts_total = acts_total + 1u; return 1; }
+        if (e->key == (u32)KNOB_RED) { red_total = red_total + e->turn; acts_total = acts_total + 1u; return 1; }
         if (e->key != (u32)KNOB_BLUE) return 0;
+        acts_total = acts_total + 1u;                  // version 14: a knob that acts (above)
         // Version 12, the jump (above).
         blue_total = blue_total + e->turn;
         i32 d = blue_total - blue_used;
@@ -900,6 +918,7 @@ static u32 end_hold() {
     state.clicks_used = clicks_total;
     state.clears_used = clears_total;
     state.turns_used = turns_total;
+    state.acts_used = acts_total;                      // version 14
     return said;
 }
 
@@ -1088,7 +1107,8 @@ static void paint_notches(void* canvas, const LevelsTable* live, u32 head) {
 // state; called from levels_late when joined to the base's late call, else from levels_frame. Version 12: the level
 // view not while the firmware's undo/redo popup is up (UNDO_POPUP above 0), which it would cover; the notches still.
 // Version 13: the level view left out while a pack draws it itself (OP1F_TAPE_AUTO_PAGE said), the notches while a
-// pack draws the marks (OP1F_TAPE_AUTO_NOTCHES), each by drawn_elsewhere.
+// pack draws the marks (OP1F_TAPE_AUTO_NOTCHES), each by drawn_elsewhere. Version 14: the level view only once the
+// hold has shown it (paint_held: HOLD_MS passed or a knob used, levels_frame's step 5b).
 //
 // Version 13: 1 when a pack said, by op1f_tape_auto_draw, that it draws `bit` (OP1F_TAPE_AUTO_PAGE or
 // OP1F_TAPE_AUTO_NOTCHES) in this frame: its latest saying made for this frame before picture ran for it (a pack's
@@ -1128,8 +1148,8 @@ extern "C" void levels_frame(const Op1fFrame* now) {
     read_view();                                       // version 7: the tape view of this frame, before any placing
     if (!state.started) {
         state.started = 1;
-        if (TAPE_VIEW_NOW != 0) op1f_log(3, LOG_FILE, 1, "levels: ready, version 13, placing by the base's tape view");
-        else op1f_log(3, LOG_FILE, 1, "levels: ready, version 13, placing on the stock tape screen");
+        if (TAPE_VIEW_NOW != 0) op1f_log(3, LOG_FILE, 1, "levels: ready, version 14, placing by the base's tape view");
+        else op1f_log(3, LOG_FILE, 1, "levels: ready, version 14, placing on the stock tape screen");
         // Version 4: the sound through 8 tracks 16's join, asked once (build_r41_levels_sound.cpp); version 10: without
         // 8 tracks through base 56's, which takes the pack's own card, the answer saying which, one line for each answer.
         state.joined = levels_sound_join(&op1f_card_levels);
@@ -1207,7 +1227,9 @@ extern "C" void levels_frame(const Op1fFrame* now) {
     //    standing still, ends the ride; then (and with no ride) the hold's mark is shaped as before, at or near the
     //    head. Version 10: on a track not here the knobs are taken and let go, no ride starts and no mark is shaped (a
     //    ride on another track ends, as at any change of track). Version 12: then the clear (clear_step), by the shift +
-    //    red presses and the turns of any knob since the last frame.
+    //    red presses and the turns of any knob since the last frame. Version 14: and `acted`, for step 5b: a turn of
+    //    the blue, grey or red knob, a red click or a shift + red press since the last frame.
+    u32 acted = 0;
     if (held_now || state.was_held) {
         i32 red = take_detents(red_total, &state.red_used);
         i32 grey = take_detents(grey_total, &state.grey_used);
@@ -1218,6 +1240,9 @@ extern "C" void levels_frame(const Op1fFrame* now) {
         state.clears_used = state.clears_used + presses;
         u32 turns = turns_total - state.turns_used;
         state.turns_used = state.turns_used + turns;
+        u32 acts = acts_total - state.acts_used;       // version 14
+        state.acts_used = state.acts_used + acts;
+        acted = acts != 0 || clicks != 0 || presses != 0 ? 1u : 0u;
         if (state.riding && (track != state.ride_track || (!playing && !jumped))) said |= ride_end();
         if (playing && (state.riding || red != 0)) state.ride_travel = travel;
         u32 ahead = held_now ? state.ride_travel << 1 : 0u;
@@ -1249,12 +1274,28 @@ extern "C" void levels_frame(const Op1fFrame* now) {
         op1f_log(3, LOG_FILE, 2, "levels: the tape calls us");
     }
 
+    // 5b. Version 14: the level view waits for the hold. A hold starts at the first frame that sees the key
+    //     down, its ms kept; its view is shown once it has lasted HOLD_MS, or from the frame in which a knob that acts
+    //     was used in it (`acted`, step 4), and stays shown until the key comes up (unsigned sums: the ms may wrap).
+    if (!held_now) {
+        state.hold_on = 0;
+        state.hold_shown = 0;
+    } else {
+        if (!state.hold_on) {
+            state.hold_on = 1;
+            state.hold_ms = now->ms;
+        }
+        if (acted || now->ms - state.hold_ms >= (u32)HOLD_MS) state.hold_shown = 1;
+    }
+
     // 6. The picture, only over the stock tape screen (picture, above). Version 11: what it paints by kept in the state;
     //    joined to the base's late call, it is painted from levels_late, after every pack's frame function, not here.
     //    Version 13: and for the exports, the frame's number and whether it is the tape screen with no page over it.
+    //    Version 14: paint_held is the key held and its view shown (step 5b), the one decision picture and
+    //    op1f_tape_auto_page both read.
     state.paint_head = head;
     state.paint_track = track;
-    state.paint_held = held_now;
+    state.paint_held = held_now && state.hold_shown ? 1u : 0u;
     state.paint_here = track_here;
     state.paint_frame = now->frame;
     state.paint_screen = now->bytes >= (u32)FRAME_LEVEL_4 && now->mode == (u32)MODE_TAPE && now->page == 0 ? 1u : 0u;
@@ -1284,7 +1325,8 @@ static_assert(sizeof(Op1fTapeAutoPage) == 56 && OP1F_PLACE_IN(Op1fTapeAutoPage, 
 // up by the frame's screen, the hold and the track kept (and the popup now); the number, its fade and mark, CLEAR?,
 // FULL and the level at the head by readout, as paint_view paints them. `mark` is the number's mark counted among the
 // track's own (the index op1f_tape_auto_marks gives it); `needs` 0 before the first frame (no join asked yet). Filled
-// byte by byte up to the smaller of the room given and ours.
+// byte by byte up to the smaller of the room given and ours. Version 14: the hold as picture reads it, paint_held (the
+// key held and its view shown: HOLD_MS passed or a knob used), so `up` and the paint never disagree.
 extern "C" unsigned int op1f_tape_auto_page(Op1fTapeAutoPage* page) {
     read_view();
     u32 up = state.paint_screen && state.paint_held && state.paint_here && UNDO_POPUP <= 0 ? 1u : 0u;
