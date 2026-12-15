@@ -9,7 +9,7 @@ On the tape:
 - **Hold tape + press T1 to T4**: select track 5 to 8. T1 to T4 on their own still pick 1 to 4.
 - **Hold tape + hold T1 to T4**: solo track 5 to 8, the same way holding T1 to T4 solos 1 to 4. Hold several to solo them together.
 - **Hold tape + shift + T1 to T4**: mute or unmute track 5 to 8. Shift + T1 to T4 still mutes 1 to 4.
-- **Hold tape + blue / ochre**: volume and pan of the selected track, any of the eight.
+- **Hold tape + blue / ochre**: volume and pan of the selected track, any of the eight. With tape automation on, hold tape + blue jumps between its marks instead: set the volume in the mixer.
 
 In the mixer, on the levels page:
 
