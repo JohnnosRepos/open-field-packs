@@ -9,34 +9,39 @@ A chord sequencer for synth and drum sounds. One key plays a whole chord, in the
 
 ## The page
 
-- The top row, in the knob colours: the key (C MAJ), the set, HUMANIZE, and FIELD or MELODY in the red pill (in melody mode, the layout's name). +BASS, BASS or ARP shows in red under it.
+- The top row, in the knob colours: the key (C MAJ), the set, and CHORDS or MELODY in the grey pill. +BASS, BASS or ARP shows in red under it.
 - Left: wind chimes, one per key, a tube per note. Blue for a chord of the key, ochre for one from outside it. The chord you played last is lit.
 - Middle: the maestro on his podium, and a board naming the chord that sounds.
 - Under the board, small grey lines name the parts that play on a sound of their own (below), as CHORDS 2 or BASS D3 for drum 3. A part on the sound you're on shows no line.
-- Keys, chords and the dolls' notes are spelled the way chord charts spell them, with flats where music uses them: Bb major rather than A# major, and Ab and Bb major chords in C major rather than G# and A#. Maestro draws the flat and sharp signs itself, beside the letter: the unit's font has no flat, and its sharp fills in to a dot on the small plates.
-- Right, in field mode: twelve kites, one suggestion per key. The colour is the mood, dark indigo to bright yellow; the height is how far the move goes. White keys stay in the key, black keys step outside it.
-- Right, in melody mode: the choir of dolls. The front row sings the chord's own notes from its root up, the back row what the black keys play in the layout you picked (below).
+- Keys, chords and the dolls' notes are spelled the way chord charts spell them, with flats where music uses them: Bb major rather than A# major, and Ab and Bb major chords in C major rather than G# and A#. Maestro draws the flat and sharp signs itself, beside the letter: the unit's font has no flat, and its sharp fills in to a dot on the small plates. A doll's note from outside the chord is named from the chord's root, as a chart would: over C the sharp 11th is F#, not Gb.
+- Right, in chords mode: twelve kites, one suggestion per key. The colour is the mood, dark indigo to bright yellow; the height is how far the move goes. White keys stay in the key, black keys step outside it.
+- Right, in melody mode: the choir of dolls. The front row sings the chord's own notes from its root up, the back row what the black keys play (below).
 
 ## The keys
 
 - **A left key** plays its chord. The kites and dolls follow the one you played last. A bare hook is an empty key.
-- **A right key in field mode** plays its suggestion while you hold it. Nothing else moves.
-- **Hold a right key and tap a left key**: the suggestion goes onto that key. The tapped key doesn't sound; its plate takes the new name. With GREY CONFIRM on (below), a key that already holds a chord blinks and waits for a grey press.
+- **A right key in chords mode** plays its suggestion while you hold it, on top of any left chord you hold. Let go of it and the left chord goes on. Nothing else moves.
+- **Copy a chord**, in chords mode: hold a left key or a right key and press the ochre knob. COPY? blinks in the set's place. Tap a left key and the chord goes onto it, without a sound; its plate takes the new name. A left key's chord keeps its own octave; a suggestion takes the octave of the key it lands on. A blue press cancels it, so does a turn of any knob, and it lapses after 4 seconds.
 - **Hold a left key and press the blue knob**: that key is cleared, a bare hook.
+- **Hold an empty left key and shift**, either one first: the key becomes C major, without a sound, and HOLD goes to FREE. Shape it under shift as any chord; it sounds at the first change.
 - **Hold shift and a left key, then press a right key**: that chord takes the right key's note as its root and keeps its kind: Cm7 and an F make Fm7. Here the right half is a plain keyboard, F to E, and doesn't sound. An empty key gets a major chord on that note.
+- **Shift + a right key, no left key held**: the chord you played last takes that note as its root, its left key keeps it, and what sounds moves with it.
 - **A right key in melody mode** plays its note over your chord.
 - **The arrows** are the unit's octave, as always. They move the melody only.
-- **Shift + left or right arrow**: the chords' octave, -3 to +3, for everything the left keys play and the kites. It shows after the key, as MAJ +1.
-- **Hold a left key, then shift + left or right arrow**: that chord alone moves an octave, -3 to +3, on top of the chords' octave. The board shows it after the name, as C +1 or MIN7 +1.
+- **Shift + left or right arrow**: the chords' octave, -3 to +3, for everything the left keys play and the kites. A popup shows the octave with CHORDS under it, as the unit's own octave popup does. It also stays after the key, as MAJ +1.
+- **Hold a left key, then shift + left or right arrow**: that chord alone moves an octave, -3 to +3, on top of the chords' octave. The popup shows the octave with the chord's name, and the board shows it after the name, as C +1 or MIN7 +1.
+- **Hold the sequencer key and press the left arrow** to undo the last change to the left half's chords or the set; **the right arrow** brings it back. A tap of the sequencer key alone still starts and stops the sequencer, when you let it go. Undo needs open-field 0.53 or later; on an older one the sequencer key works as before. It goes back up to 32 changes: a copy, a clear, an edit, a new root, a chord's own octave, a load, a set turn. Edits to one key while you hold it count as one change, and so do set turns one after another. The key, the chords' octave, HOLD and the play modes' settings are not undone. A restart forgets them.
 
 ## The knobs
 
 - **Blue**: turn for the key, all 24 major and minor keys in one row. Press to put the last chord back as the set has it.
-- **Ochre**: turn for the set: the library's sets, then your saves. Press for the set browser (below). Hold to save. Shift + press: the set's twelve chords back as loaded.
-- **Grey**: turn for HUMANIZE, 0 to 100: each strike's timing and loudness loosen, more as it rises. Press to strike the chords you hold again. In melody mode, shift + press steps to the next layout.
-- **Red**: turn for the play mode: chord, chord + bass, bass or arp. A quick press switches FIELD and MELODY. Shift + press mutes the left chords (the chimes go dim): they still steer the kites and dolls, which always sound. Record the chords to tape, mute them, play a melody over them.
+- **Ochre**: turn for the set: the library's sets, then your saves. Press for the set browser (below); in chords mode with a chord held, the press copies it instead (above). Hold to save. Shift + press: the set's twelve chords back as loaded.
+- **Grey**: turn left for chords mode, right for melody mode. The pill says CHORDS or MELODY. Press to strike the chords you hold again.
+- **Red**: turn for the play mode: chord, bass, chord + bass or arp. A quick press opens the play mode's settings (below). Shift + press mutes the left chords (the chimes go dim): they still steer the kites and dolls, which always sound. Record the chords to tape, mute them, play a melody over them.
 
-Under shift, three knobs reshape the chord you played last, and its key keeps the change as you turn:
+Turning blue, ochre or red leaves what sounds alone: the chords you hold ring on as they were, and your next press plays in the new key, set or play mode. A set loaded from the browser, or the shift + ochre reload, changes what sounds at once.
+
+Under shift, three knobs reshape the chord you played last. Its key keeps the change as you turn, and the chord strikes again with it:
 
 - **Shift + blue**: octave and inversion, seven steps (0 ROOT, -1 INV1, ...), then twelve voicings (version 18): open, drop 2, drop 3 and spread, each from the root or the first or second inversion, named OPEN, D2, D3 or SPR with R, I1 or I2 after it.
 - **Shift + ochre**: maj, min, dim, aug, sus2, sus4.
@@ -45,35 +50,26 @@ Under shift, three knobs reshape the chord you played last, and its key keeps th
 
 ## The play modes
 
-Hold the red knob down and the top row shows the play mode's settings. Turn any knob, the red one too, to set them; hold shift as well for more.
+A quick press of the red knob and the top row shows the play mode's settings. They stay until the next quick press; the set browser, leaving maestro's page and the disk mode close them too. Holding red shows them while you hold it. Turn any knob, the red one too, to set them; hold shift as well for more.
 
-- **chord**: blue the strum, 0 to 250 ms. Ochre the order: low-high, high-low, alternate, outside-in, inside-out, random. HUMANIZE plays here.
-- **bass**: each chord you hold plays a bass line instead. Blue the pattern: hold, pulse, root-fifth, octave, walk, 1-5-8-5, arpeggio, tresillo, offbeat. Ochre the rate: 1/4, 1/8, 1/8t, 1/16, 1/16t, 1/32. Grey the swing, 0 to 100. Red the length, 10 to 100. With shift: blue the octave, -2 to 5; ochre the note it's built on: chord (the lowest note the chord voices), root, 3rd, 5th or 7th. A fresh install starts on hold.
-- **chord + bass** (+BASS on the page): each chord sounds, and its bass line plays under it. The knobs set the bass as in bass mode. With shift: blue the bass's octave, ochre its note, grey the chord's strum, red its order. They're the same settings as in the chord and bass modes: change one here and it's changed there too.
+- **chord**: blue the strum, 0 to 250 ms. Ochre the order: low-high, high-low, alternate, outside-in, inside-out, random. Grey FEEL, 0 to 100: each strike's timing and loudness loosen, more as it rises. It acts on a chord's strike only, so bass and arp have none.
+- **bass**: each chord you hold plays a bass line instead. Blue the pattern: hold, pulse, root-fifth, octave, walk, 1-5-8-5, arpeggio, tresillo, offbeat. Ochre the rate, slow to fast: 1/2, 1/4, 1/4t, 1/8, 1/8t, 1/16, 1/16t, 1/32, 1/32t (twelve notes a beat). Grey the swing, 0 to 100. Red the length, 10 to 100. With shift: blue the octave, -2 to 5; ochre the note it's built on: chord (the lowest note the chord voices), root, 3rd, 5th or 7th. A fresh install starts on hold.
+- **chord + bass** (+BASS on the page): each chord sounds, and its bass line plays under it. Blue the bass's pattern, ochre the rate, grey FEEL, red the length. With shift: blue the bass's octave, ochre its note, grey the bass's swing, red the chord's strum (the chord's order is set in chord play). They're the same settings as in the chord and bass modes: change one here and it's changed there too.
 - **arp**: the newest chord you hold plays one arpeggio. Blue the pattern: up, down, up-down, converge, diverge, thumb, pinky, up in 3rds, random, shuffle, walk. Ochre the rate, grey the swing, red the gate, 5 to 100. With shift: blue the notes (chord, +9, power, shell, penta), ochre the octave (-2 to 2), grey the span (1 to 3 octaves), red carry or restart at a new chord.
 
 Bass and arp start on the press and follow the unit's tempo.
 
-## Melody layouts
+## The black keys in melody mode
 
-The white keys always sing the chord's own notes. The black keys follow the layout: shift + a grey press steps to the next one, and the red pill shows its name.
-
-| Layout | The black keys | Over C in C major |
-| --- | --- | --- |
-| MELODY | the key's notes the chord doesn't have | D F A B D |
-| EXTEND | the same, without any note a half step above a chord note | D A B D A |
-| BLUES | flat 3rd, 4th, flat 5th and flat 7th over the root, less the chord's own | Eb F Gb Bb Eb |
-| APPROACH | a half step under the white key to their right, to slide into it; where that's a chord note, a half step above the white key to their left | D# F# B F# B |
-| HYBRID | a mix: EXTEND on the first and fourth, BLUES on the second and fifth, APPROACH on the third | D F B D Eb |
-
-Where a layout would leave fewer than two different notes across the black keys, they play MELODY's notes instead. The layout is kept over a restart, but not in your saves.
+The white keys always sing the chord's own notes. The black keys follow the chord you played last: each plays a note that suits that chord between its two white neighbours, never the same note twice, and few from outside the key. The back row of dolls names them. There is nothing to pick: the five layouts of versions 11 to 20 are gone.
 
 ## Your progressions
 
 - Everything you set is kept over a restart.
 - **Hold the ochre knob** (a line fills under the set's name) to save. It goes to the first free of 64 slots as "my" and its number; the set's place shows SAVED! and the number, or NOT SAVED when all are taken.
-- A save keeps the twelve chords with their own octaves and voicings, the key, HUMANIZE, HOLD and the play mode. The play modes' settings, the chords' octave and the layout stay as you have them.
-- Saves are files, `01.json` to `64.json`, in the `maestro` folder in disk mode. Copy them to your computer or swap them with friends. Delete one there to free its slot.
+- A save keeps the twelve chords with their own octaves and voicings, the key, FEEL, HOLD and the play mode. The play modes' settings and the chords' octave stay as you have them.
+- Saves are files, `01.json` to `64.json`, in the `maestro` folder in disk mode. Copy them to your computer or swap them with friends. Delete one there, or in the set browser (below), to free its slot.
+- Going back to version 20: if the bass's or the arp's rate is at 1/2, 1/4t or 1/32t, it starts afresh on C major and the first set. Saves keep no rate and are not touched.
 - Going back to version 10: it skips a save that holds anything new to version 11 (an 11th or 13th, a chord's own octave, chord + bass) and leaves the file alone. If your current state holds any of them, a layout, or a cleared key as the last one you played, it starts afresh on C major and the first set. A few library sets now hold an 11th or a 13th, so a state on one of those starts afresh too.
 
 ## The set browser
@@ -83,28 +79,29 @@ A quick press of the ochre knob opens it over the page. The keys keep playing.
 - Left: MINE, the eight families and sixteen moods. Blue turns, a blue press ticks or unticks (a small red square).
 - Right: the sets that match, your saves first. A red dot marks the loaded one. Ochre turns, an ochre press loads it and closes.
 - Ticked families and MINE add up. Ticked moods narrow it down, and only the library's sets have moods. Nothing ticked lists everything.
-- A grey or red press closes it.
-
-## A setting: GREY CONFIRM
-
-Off at first. In the unit's settings (shift + COM, then T1), go down to PACKS, turn the ochre knob to MAESTRO and press it; the red knob turns it on or off, T1 goes back.
-
-With it on, a suggestion stored onto a key that already holds a chord doesn't go on right away. The key blinks: press the grey knob while you still hold the suggestion to store it, or let go to leave the key as it was. An empty key takes the suggestion at once, as before.
+- **Delete one of your saves**: put the right cursor on it and press red. DELETE ? blinks at the end of its row. Press red again within 3 seconds and the file is gone from the `maestro` folder. Any other knob cancels it. The library's sets can't be deleted. Delete the set that's loaded and the next one in the list loads.
+- A grey press closes it. Red no longer does. It closes when the unit goes to its disk mode, and doesn't open there.
 
 ## A setting: LIGHT VISUALS
 
-Off at first. It's the row under GREY CONFIRM, in the same place (shift + COM, then T1, PACKS, MAESTRO): the ochre knob moves down to it, the red knob turns it on or off, T1 goes back. It switches without a restart.
+Off at first. In the unit's settings (shift + COM, then T1), go down to PACKS, turn the ochre knob to MAESTRO and press it: LIGHT VISUALS is the first row. The red knob turns it on or off, T1 goes back. It switches without a restart.
 
-On, the page takes a simpler look a contributor made: the chords as round tiles with short names, coloured by the kind of chord, in place of the animated scene (version 18, below). It takes a small part of the processor time the scene does. Off, the page is the scene described above.
+On, the page takes a simpler look a contributor made, in place of the animated scene. It takes a small part of the processor time the scene does.
+
+- The chords are round tiles, coloured by the kind of chord, named as a lead sheet names them: C, Cm, CM7, B°, Csus2. The tiles carry no dots. The name in the middle, the chord that sounds, is larger.
+- The top row: the key (blue, as C or A MIN), the set (ochre), CHORDS or MELODY (grey), and at the right edge the play mode in red: CHORD, BASS, B+CH for chord + bass, or ARP.
+- Under shift the top row shows the voicing, the quality and the colour, then FREE or HOLD in red, and the right half's tiles show the roots F to E.
+
+Off, the page is the scene described above.
 
 ## A sound for each part
 
-The melody, the chords and the bass can each play on a sound of their own, beside the sound you're on. In the same place as GREY CONFIRM (shift + COM, then T1, PACKS, MAESTRO), three rows follow LIGHT VISUALS: MELODY, CHORDS and BASS. The ochre knob moves down the rows, the red knob changes the sound, T1 goes back.
+The melody, the chords and the bass can each play on a sound of their own, beside the sound you're on. In the same place as LIGHT VISUALS (shift + COM, then T1, PACKS, MAESTRO), three rows follow it: MELODY, CHORDS and BASS. The ochre knob moves down the rows, the red knob changes the sound, T1 goes back.
 
 - **CURRENT**, the start: the part plays on the sound you're on, as before.
 - **SYNTH 1** to **SYNTH 8**, **DRUM 1** to **DRUM 8**: the part plays on that sound, whichever sound you're on. On a drum sound each note is moved by octaves onto its 24 keys.
 
-MELODY is what the right keys play in melody mode. CHORDS is the left keys' chords, the arp, and the suggestions the right keys play in field mode. BASS is the bass line, in bass mode and under the chord in chord + bass.
+MELODY is what the right keys play in melody mode. CHORDS is the left keys' chords, the arp, and the suggestions the right keys play in chords mode. BASS is the bass line, in bass mode and under the chord in chord + bass.
 
 open-field 0.42 or later plays up to four other sounds at once beside the one you're on, so each of the three parts can have a sound of its own. Under 0.40 and 0.41 it plays two: with all three parts on three other sounds, one part's notes are left out.
 
@@ -123,6 +120,34 @@ open-field 0.14 or later. From 0.19 melody mode redraws only what moved and runs
 A sound for each part needs open-field 0.40 or later. On an older release the rows offer CURRENT only, and every part plays on the sound you're on, as in version 11.
 
 The quick first opening needs open-field 0.43 or later, which finds the parts of a pack's picture at once.
+
+## Version 21
+
+New in 21:
+
+- **A left chord and a suggestion sound together.** Hold a left key and add a right key: both play. Let go of the right key and the left chord goes on.
+- **Copy a chord** with the ochre knob: hold a left key or a suggestion, press ochre, and COPY? blinks in the set's place. Tap a left key and the chord goes there, without a sound. A blue press cancels, and it lapses after 4 seconds. The old way, holding a suggestion and tapping a left key, now plays them both, and the setting GREY CONFIRM is gone.
+- **An empty key to fill**: hold it and shift, and it becomes C major, without a sound, with HOLD on FREE. Then shape it under shift as any chord.
+- **A new root with shift alone**: shift + a right key, with no left key held, puts the chord you played last on that root.
+- **Turns leave the sound alone.** Turning the key, the set or the play mode changes what your next press plays, not what rings now. An edit under shift strikes the chord again.
+- **The red knob's settings stay open**: a quick press of red opens them, another closes them. Holding red still shows them while you hold.
+- **Grey turns between chords and melody**: left for chords, right for melody. The full look's pill says CHORDS or MELODY, in grey. Red's quick press no longer switches them.
+- **One way for the black keys** in melody mode, following the chord, in place of the five layouts. A note from outside the chord is named from the chord's root, as a chart would: over C, F# rather than Gb.
+- **An octave popup**: shift + the arrows shows the octave in a popup like the unit's own, with CHORDS under it, or the chord's name when you move one chord alone.
+- **FEEL** is the old HUMANIZE, moved under the red knob: open red's settings and turn grey, in chord and chord + bass play. It only acts on a chord's strike, so bass and arp have none. A save keeps it as before.
+- **The red turn's order** is chord, bass, chord + bass, arp. In chord + bass's settings: blue the bass's pattern, ochre the rate, grey FEEL, red the length. With shift: blue the bass's octave, ochre its note, grey the bass's swing, red the chord's strum.
+- **Three new rates** for bass and arp: 1/2, 1/4t and 1/32t, so slow to fast they run 1/2, 1/4, 1/4t, 1/8, 1/8t, 1/16, 1/16t, 1/32, 1/32t. 1/32t is twelve notes a beat.
+- **LIGHT VISUALS** names the chords as a lead sheet does (Cm, CM7, B°), drops the dots on the tiles and draws the middle name larger. Its top row is plainer: the key, the set, CHORDS or MELODY, and the play mode. The full look's top row no longer shows the HUMANIZE number.
+- **Delete a save from the set browser**: right cursor on it, red twice. The library's sets can't be deleted. Grey closes the browser now, red doesn't, and it closes when the unit goes to its disk mode.
+- **Undo and redo** of the left half's chords and the set: hold the sequencer key and press the left arrow to undo, the right arrow to redo, up to the last 32 changes. The sequencer key alone now starts and stops the sequencer when you let it go. This needs open-field 0.53 or later.
+
+Your saves and the state are the files 20 wrote; there is nothing to convert. The undo steps are kept in memory only and a restart forgets them.
+
+Version 21 has run in atticusmas's emulator, op1emu, with open-field 0.51.
+
+The way back: version 20 is [`maestro.pack` at commit `9e2fcca`](https://github.com/LaP0573/open-field-packs/raw/9e2fcca8d332655dddf410dde2197aed4f9be73e/maestro.pack). It reads 21's saves and state, except a rate at 1/2, 1/4t or 1/32t: with one of them set, maestro starts afresh on C major and the first set. Your saved progressions don't hold a rate and stay as they are. A save you deleted stays deleted.
+
+Most of this comes from iofthebehodler's Maestro Extended: the chords playing together, the copy, the empty key, the new root with shift, the turns that leave the sound alone, the grey turn between chords and melody, the black keys, the light look's names and top row, the settings opened by a red press, the delete, FEEL under the red knob, the play modes' order and the new rates. The octave popup and undo are ours. Thank you, iofthebehodler.
 
 ## Version 20
 
