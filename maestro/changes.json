@@ -1,6 +1,21 @@
 {
   "changes": [
     {
+      "version": 21,
+      "date": "2026-12-15",
+      "items": [
+        "A left chord and a suggestion sound together. Let go of the suggestion and the left chord goes on.",
+        "Copy a chord: hold a left key or a suggestion and press ochre, COPY? blinks, tap a left key and the chord goes there without a sound. Blue cancels; it lapses after 4 seconds. The old way and the setting GREY CONFIRM are gone.",
+        "Hold an empty left key and shift: it becomes C major, silently, with HOLD on FREE. Shift + a right key with no left key held puts the chord you played last on that root.",
+        "Turning the key, the set or the play mode leaves what sounds alone until your next press. A quick red press opens the play mode's settings until the next one. Grey turns between chords (left) and melody (right).",
+        "In melody mode the black keys follow the chord, in place of the five layouts. Shift + the arrows shows the octave in a popup like the unit's own.",
+        "FEEL, the old HUMANIZE, is in the red knob's settings on grey, in chord and chord + bass play. The red turn goes chord, bass, chord + bass, arp. New rates for bass and arp: 1/2, 1/4t and 1/32t.",
+        "LIGHT VISUALS names chords as a lead sheet does (Cm, CM7, B°), drops the dots on the tiles, draws the middle name larger and has a plainer top row.",
+        "The set browser deletes one of your saves with two red presses, and grey closes it. Hold the sequencer key and press the left arrow to undo, the right arrow to redo, up to 32 changes to the left chords and the set (open-field 0.53 or later).",
+        "Your saves and the state are the files 20 wrote. Version 20 starts afresh on C major if a rate is at 1/2, 1/4t or 1/32t. Most of this comes from iofthebehodler's Maestro Extended: thank you."
+      ]
+    },
+    {
       "version": 20,
       "date": "2026-12-14",
       "items": [

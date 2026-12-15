@@ -40,6 +40,8 @@ The light UFO page of `lfo` 17, which draws each kind of LFO as it moves, is the
 
 The round tiles of `maestro` 18's light look, with their lettering and short chord names, and its top row are the same contributor's work; the voicings, the bass on hold at first and the right half's order by how far the voices move started in their version too.
 
+Most of `maestro` 21 comes from iofthebehodler's Maestro Extended (their v121 to v164): the left chords and the suggestions sounding together, the copy with the ochre knob, an empty key set up with shift, a new root with shift alone, turns that leave the sound alone, the settings opened by a red press, chords and melody on the grey turn, the black keys that follow the chord, the light look's lead-sheet names and plainer top row, deleting a save from the set browser, FEEL under the red knob, the 1/2 and 1/4t rates (1/32t with them) and the play modes' order.
+
 The text on `sidechain` 11's light page is drawn from the [DejaVu fonts](https://dejavu-fonts.github.io/), under the Bitstream Vera licence: Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. Bitstream Vera is a trademark of Bitstream, Inc. DejaVu changes are in public domain.
 
 A wagon's knob passing by the unit's own effects that another pack hides, in `fx train` 31, is from [pull request 33](https://github.com/LaP0573/open-field-packs/pull/33), by [atticusmas](https://github.com/atticusmas).
