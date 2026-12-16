@@ -255,6 +255,7 @@ static void read_meters() {
     op1f_ext_vu[3] = 0;
 }
 
+void op1f_undo_join_frame(u32 ms);   // 22: a join of undo steps left on too long is ended (build_b_storage.cpp)
 extern "C" void eight_tracks_frame(const Op1fFrame* now) OP1F_NAMED("eight_tracks_frame");
 extern "C" void eight_tracks_frame(const Op1fFrame* now) {
     int framed = now != 0 && now->bytes >= (unsigned)FRAME_LEVEL_1_BYTES;    // a frame of level 1 at the least: its mode, clock and popup
@@ -265,6 +266,7 @@ extern "C" void eight_tracks_frame(const Op1fFrame* now) {
     op1f_sums_frame();                                                // sums learnt by reading on their way to the file, the sums' log lines
     op1f_xmap_frame();                                                // binds the mounted tape's extension file to its json
     if (!framed) return;
+    op1f_undo_join_frame(now->ms);
     if (!state.started) {
         state.started = 1;
         state.window_from = now->ms;

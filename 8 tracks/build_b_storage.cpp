@@ -525,6 +525,51 @@ extern "C" int op1f_chunks_service(int flush_only, int loop_a, int loop_b) {
 }
 
 // ---------------------------------------------------------------------------------------------------------
+// One undo step for several edits (version 22), for other packs: op1f_undo_join(1) before a run of lifts and drops,
+// op1f_undo_join(0) after it. Between the two, the first take below takes its snapshot as ever and the others take
+// none: they make the room they ask for and mark the map dirty, so their edits join the step the first one began, on
+// tracks 1 to 8 alike. Undo then takes the whole run back at once. A pack declares the name weak, so that it still
+// loads without 8 tracks (or with a version before 22), and calls it from its own thread, not the audio thread; it
+// answers 1. Copy Paste is the pack that asks for it: its copies, each a drop of the unit's own, undo as one.
+// Nothing of 8 tracks calls it: with no pack that asks, version 22 does what version 21 does.
+//
+// Each word has one writer, so no thread overwrites another's:
+//   join_asked       the pack's (op1f_undo_join): odd while a join is on, the run's number; even when off. Each on
+//                    takes the next odd number, so a run is never mistaken for the one before
+//   join_begun       the tape side's (op1f_take_snapshot_ex): the run whose first take began the step
+//   join_takes       the tape side's: the takes joined to that step so far
+//   join_end_count   the tape side's: a run it ended itself after JOIN_TAKES_MOST joined takes
+//   join_end_reset   op1f_snapshots_reset's: the run on when the snapshots were reset (a tape switch, an erase)
+//   join_end_time    the frame's (op1f_undo_join_frame): a run still on JOIN_MS after the frame first saw it
+// A run is joined while join_asked is odd and none of the three ends names it. A pack that never says 0 (a crash, a
+// bug, a page closed halfway) so joins at most JOIN_TAKES_MOST takes, for JOIN_MS, and never past a tape switch; each
+// end by 8 tracks says so in the log once.
+enum { JOIN_TAKES_MOST = 4096, JOIN_MS = 20000 };
+static volatile u32 join_asked, join_begun, join_takes, join_end_count, join_end_reset, join_end_time;
+static u32 join_seen, join_seen_ms;   // the frame's own: the run it saw on, and when
+extern "C" int op1f_undo_join(int on) asm("op1f_undo_join");
+extern "C" int op1f_undo_join(int on) {
+    const u32 a = join_asked;
+    if (on) join_asked = (a | 1u) + 2u;            // the next odd number: a run of its own
+    else if (a & 1u) join_asked = a + 1u;          // even: off
+    return 1;
+}
+static u32 join_run() {                            // the run that joins now, 0 for none
+    const u32 a = join_asked;
+    if (!(a & 1u) || a == join_end_count || a == join_end_reset || a == join_end_time) return 0;
+    return a;
+}
+// From 8 tracks' frame (the display thread): a run on for JOIN_MS is ended.
+void op1f_undo_join_frame(u32 ms) {
+    const u32 a = join_run();
+    if (!a) { join_seen = 0; return; }
+    if (a != join_seen) { join_seen = a; join_seen_ms = ms; return; }
+    if (ms - join_seen_ms >= (u32)JOIN_MS) {
+        join_end_time = a;
+        STOCK_LOG(2, STORE_LOG_FILE, 18, "snapshots: a join of undo steps was still on after %d ms and is ended (%d take(s) joined)", (int)JOIN_MS, (int)join_takes);
+    }
+}
+
 // snapshots_reset(), stock 0x8fc224fc..0x8fc20a6b: clear the reference bytes, set all eight records' maps to
 // unallocated, make record 0 live, cursor 0, count 1. Called by the tape engine init, by tape_open before the
 // map is loaded, and by the erase-tape path before an empty map is saved. Plus: the extension maps are cleared.
@@ -541,6 +586,11 @@ extern "C" void op1f_snapshots_reset() {
     SNAPSHOT_COUNT = 1;
     for (u32 record = 0; record < MAX_SNAPSHOTS; ++record) ext_clear_record(record);
     op1f_sums_reset();                                               // K5: no chunk of tracks 5 to 8 is known any more
+    const u32 run = join_run();                                      // 22: a join still on ends with the snapshots
+    if (run) {
+        join_end_reset = run;
+        STOCK_LOG(2, STORE_LOG_FILE, 19, "snapshots: reset with a join of undo steps still on: the join is ended");
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -563,23 +613,20 @@ static int drop_oldest_six() {                  // stock drop_oldest_snapshot 0x
     return 1;
 }
 
-// One undo step for several edits (version 22), for other packs: op1f_undo_join(1) before a run of lifts and drops,
-// op1f_undo_join(0) after it. Between the two, the first take below takes its snapshot as ever and the others take
-// none: they make the room they ask for and mark the map dirty, so their edits join the step the first one began, on
-// tracks 1 to 8 alike. Undo then takes the whole run back at once. A pack declares the name weak, so that it still
-// loads without 8 tracks (or with a version before 22), and calls it from its own thread, not the audio thread; it
-// answers 1. Copy Paste is the pack that asks for it: its copies, each a drop of the unit's own, undo as one.
-// Nothing of 8 tracks calls it: with no pack that asks, version 22 does what version 21 does.
-static volatile u32 undo_join;   // 0: every take is a step; 1: the next take begins one; 2: takes join it
-extern "C" int op1f_undo_join(int on) asm("op1f_undo_join");
-extern "C" int op1f_undo_join(int on) {
-    undo_join = on ? 1u : 0u;
-    return 1;
-}
-
 extern "C" void op1f_take_snapshot_ex(int min_free, int tag) asm("op1f_take_snapshot_ex");
 extern "C" void op1f_take_snapshot_ex(int min_free, int tag) {
-    if (undo_join == 2u) {                      // joining the step begun: its room and the mark, no new record
+    const u32 run = join_run();
+    if (run && run == join_begun && join_takes >= (u32)JOIN_TAKES_MOST) {
+        join_end_count = run;
+        STOCK_LOG(2, STORE_LOG_FILE, 17, "snapshots: a join of undo steps reached %d joined takes and is ended", (int)JOIN_TAKES_MOST);
+    } else if (run && run == join_begun) {         // joining the step begun: its room and the mark, no new record
+        if (join_takes == 0) {
+            // A second edit joins: the step's tag goes to -1, so that undo and redo reload the range the whole step
+            // changed (op1f_diff_range) instead of only the first edit's, by its tag.
+            i32 current = CURRENT_SNAPSHOT;
+            if (current >= 0 && current < MAX_SNAPSHOTS) *(i32*)(RECORDS + current * RECORD_BYTES + RECORD_TAG_OFFSET) = -1;
+        }
+        join_takes = join_takes + 1u;
         if (min_free > 0) {
             while (STOCK_COUNT_FREE() < min_free) {
                 if (!drop_oldest_six()) {
@@ -591,7 +638,7 @@ extern "C" void op1f_take_snapshot_ex(int min_free, int tag) {
         STOCK_MARK_MAP_DIRTY();
         return;
     }
-    if (undo_join == 1u) undo_join = 2u;
+    if (run && run != join_begun) { join_begun = run; join_takes = 0; }   // this take begins the run's step
     while (CURRENT_SNAPSHOT + 1 >= MAX_SNAPSHOTS) {
         if (!drop_oldest_six()) break;          // cannot happen: the live record is record 7 here
     }
