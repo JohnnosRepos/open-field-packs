@@ -31,6 +31,16 @@ One thing to watch: if you record on that tape without the pack, the firmware ma
 
 MIDI control of tracks 5 to 8 (channels 5 to 8 should set their level, pan and mute), and the cassette and mini-disc tape styles with eight tracks. Importing a file onto `track_5.wav` to `track_8.wav` in disk mode is not supported: don't.
 
+## Version 22
+
+Version 22 changes nothing you see or hear. It offers one more name to other packs, `op1f_undo_join`, so a pack that makes several lifts and drops in a row can have them undone as one step, on tracks 5 to 8 as on 1 to 4 (the next section says how). Copy Paste uses it: its copies, each a drop of the unit's own with its red bar, then undo at once. If none of your packs calls it, 22 does exactly what 21 did.
+
+Version 22 has not run on a unit yet. It was built and the change read; the join itself was tried only in Copy Paste's test on a computer, which stands in for this code.
+
+## For other packs: one undo step for several edits (version 22)
+
+`op1f_undo_join(on)`: call it with 1 before a run of edits and with 0 after it, from the pack's own thread (not the audio thread). In between, the first edit takes its undo snapshot as ever, and the later ones take none: they only make the room they ask for and mark the map for saving, so their changes join the step the first one began. One undo then takes the whole run back, on all eight tracks. It answers 1. Declare it weak (`extern "C" int __attribute__((weak)) op1f_undo_join(int) asm("op1f_undo_join");`), so that the pack still loads without 8 tracks or with a version before 22, and check that its address is not 0 before calling it. Always call it with 0 again, also when the run fails partway.
+
 ## Version 21
 
 Version 21 changes nothing you see or hear: its code is 20's, byte for byte. It offers one more name to other packs, `op1f_ext_params`: the level, pan and mute of tracks 5 to 8, kept the way the firmware keeps them for tracks 1 to 4. A pack that needs a track's mixer settings, say to bounce a track through its effects at the level it plays at, can now read them for all eight tracks. If none of your packs asks for it, 21 does exactly what 20 did.

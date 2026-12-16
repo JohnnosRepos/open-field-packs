@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "version": 22,
+      "date": "2026-12-16",
+      "items": [
+        "Other packs can make several lifts and drops undo as one step, on all eight tracks."
+      ]
+    },
+    {
       "version": 21,
       "date": "2026-12-08",
       "items": [

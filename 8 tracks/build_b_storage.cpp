@@ -563,8 +563,35 @@ static int drop_oldest_six() {                  // stock drop_oldest_snapshot 0x
     return 1;
 }
 
+// One undo step for several edits (version 22), for other packs: op1f_undo_join(1) before a run of lifts and drops,
+// op1f_undo_join(0) after it. Between the two, the first take below takes its snapshot as ever and the others take
+// none: they make the room they ask for and mark the map dirty, so their edits join the step the first one began, on
+// tracks 1 to 8 alike. Undo then takes the whole run back at once. A pack declares the name weak, so that it still
+// loads without 8 tracks (or with a version before 22), and calls it from its own thread, not the audio thread; it
+// answers 1. Copy Paste is the pack that asks for it: its copies, each a drop of the unit's own, undo as one.
+// Nothing of 8 tracks calls it: with no pack that asks, version 22 does what version 21 does.
+static volatile u32 undo_join;   // 0: every take is a step; 1: the next take begins one; 2: takes join it
+extern "C" int op1f_undo_join(int on) asm("op1f_undo_join");
+extern "C" int op1f_undo_join(int on) {
+    undo_join = on ? 1u : 0u;
+    return 1;
+}
+
 extern "C" void op1f_take_snapshot_ex(int min_free, int tag) asm("op1f_take_snapshot_ex");
 extern "C" void op1f_take_snapshot_ex(int min_free, int tag) {
+    if (undo_join == 2u) {                      // joining the step begun: its room and the mark, no new record
+        if (min_free > 0) {
+            while (STOCK_COUNT_FREE() < min_free) {
+                if (!drop_oldest_six()) {
+                    STOCK_LOG(2, STORE_LOG_FILE, 14, "snapshots: no older snapshot is left to give up for %d free chunks", min_free);
+                    break;
+                }
+            }
+        }
+        STOCK_MARK_MAP_DIRTY();
+        return;
+    }
+    if (undo_join == 1u) undo_join = 2u;
     while (CURRENT_SNAPSHOT + 1 >= MAX_SNAPSHOTS) {
         if (!drop_oldest_six()) break;          // cannot happen: the live record is record 7 here
     }
