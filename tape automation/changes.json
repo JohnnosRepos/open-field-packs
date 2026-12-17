@@ -1,6 +1,15 @@
 {
   "changes": [
     {
+      "version": 14,
+      "date": "2026-12-15",
+      "items": [
+        "The level page waits: it comes up after you've held the tape key for half a second, or right away when you turn blue, grey or red or press red. A quick hold of tape with T1 to T4 to pick a track leaves the reels as they are.",
+        "Written down now: with 8 tracks, hold tape + blue has jumped between marks since 12, so set a track's volume in the mixer. Ochre still sets the pan.",
+        "For theme makers: op1f_tape_auto_page says the page is up on the same terms."
+      ]
+    },
+    {
       "version": 13,
       "date": "2026-12-11",
       "items": [

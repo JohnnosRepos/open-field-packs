@@ -1,4 +1,4 @@
-// Made for OS 1.7.3; every address the code uses is 1.7.3's.
+// Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
 // Step R72, the pack 8 tracks: a stage for each tape track, from any number of packs at once, the way
 // op1f_tape_gain_join (the base's, module/build_b56_tape_gain.cpp) takes the tracks' levels: each pack joins with its
 // own card and a function, and 8 tracks times every call and switches off a stage that takes too long.

@@ -112,6 +112,7 @@ To add a pack without the install page: download its `.pack` file, put the unit 
   <a href="https://github.com/galfaroth"><img src="https://github.com/galfaroth.png?size=96" width="48" height="48" alt="galfaroth" title="galfaroth"></a>
   <a href="https://github.com/hasis"><img src="https://github.com/hasis.png?size=96" width="48" height="48" alt="hasis" title="hasis"></a>
   <a href="https://github.com/hooligan333"><img src="https://github.com/hooligan333.png?size=96" width="48" height="48" alt="hooligan333" title="hooligan333"></a>
+  <a href="https://github.com/iofthebehodler"><img src="https://github.com/iofthebehodler.png?size=96" width="48" height="48" alt="iofthebehodler" title="iofthebehodler"></a>
   <a href="https://github.com/Reverdy-Carrasco"><img src="https://github.com/Reverdy-Carrasco.png?size=96" width="48" height="48" alt="Reverdy-Carrasco" title="Reverdy-Carrasco"></a>
 </p>
 <!-- thanks:end -->

@@ -1,6 +1,7 @@
-// tape automation 13 (open-field-packs issue 58): what tape automation offers other packs, interface 2.
+// tape automation 13 and 14 (open-field-packs issues 58 and 67): what tape automation offers other packs, interface 2.
 // For a pack that redraws the tape screen (a theme): read the level page tape automation paints while the TAPE key is
-// held, draw it in your own style, and tell tape automation to leave its own drawing out for that frame.
+// held (since version 14 from half a second into the hold, or a knob's use: below), draw it in your own style, and
+// tell tape automation to leave its own drawing out for that frame.
 //
 // Copy this file into your pack and include it. Every name is taken weak (__attribute__((weak))), so your pack still
 // loads without tape automation, or with version 12 and older, which offer none of them: check a name is not 0 before
@@ -20,12 +21,15 @@
 // itself calls op1f_tape_auto_page after saying it, then op1f_tape_auto_column.
 //
 // The level page: the TAPE key held on the tape screen (no pack's page over it), on a track tape automation covers
-// (tracks 1 to 4, all eight with 8 tracks 17 or newer), and the firmware's undo/redo popup not up. It shows the selected
-// track's level line between columns 40 and 452 (tape automation's own page: rows 36, level 99, to 135, level 0), a
-// square on each of the track's marks in view (lit for every mark within `reach` of the head and for the mark in hand),
-// the head's line and a square where it crosses the line, the big number with the fade under it or CLEAR?, FULL in a
-// ride on a full table, and NEEDS BASE 56 at the top right when the unit offers no way for the marks to change the
-// sound (`needs`).
+// (tracks 1 to 4, all eight with 8 tracks 17 or newer), and the firmware's undo/redo popup not up; since version 14
+// only once the key has been held half a second, or from the frame in which, during the hold, the blue, grey or red
+// knob was turned or the red knob pressed (with shift or not), so that the key held a moment to pick a track does not
+// flash it (a turn of the ochre knob, the second, does not bring it up); then up until the key comes up (version 13: from the
+// key's first frame). It shows the selected track's level line between columns 40 and 452 (tape automation's own
+// page: rows 36, level 99, to 135, level 0), a square on each of the track's marks in view (lit for every mark within
+// `reach` of the head and for the mark in hand), the head's line and a square where it crosses the line, the big
+// number with the fade under it or CLEAR?, FULL in a ride on a full table, and NEEDS BASE 56 at the top right when
+// the unit offers no way for the marks to change the sound (`needs`).
 #ifndef BUILD_R41_LEVELS_EXPORTS_H
 #define BUILD_R41_LEVELS_EXPORTS_H
 
@@ -34,7 +38,8 @@
 typedef struct Op1fTapeAutoPage {
     unsigned int bytes;     // in: the room you give (sizeof); out: the bytes filled, the smaller of yours and ours
     unsigned int frame;     // the frame (Op1fFrame's frame) these values are of
-    unsigned int up;        // 1: the level page is up (above), whether or not a pack draws it in tape automation's place
+    unsigned int up;        // 1: the level page is up (above), whether or not a pack draws it in tape automation's place;
+                            // since version 14 from half a second into the hold, or from a knob's use in it (above)
     unsigned int track;     // the selected track, 0 to 7 (tracks 1 to 8)
     unsigned int number;    // the big number, 0 to 99: the level the mark in hand or the mark at the head goes to; with
                             // neither, the level at the head

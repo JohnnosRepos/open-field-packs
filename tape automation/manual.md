@@ -9,11 +9,11 @@ hold `tape`, turn `orange`
 - `orange` the level at the head, 0 to 99
 - `grey` how long the change takes
 
-On the tape screen, hold `tape`. The reels make way for the selected track's level line, and the big number is its level at the head. Turn `orange` and a mark goes down at the head: from there on, the track goes to that level. 0 is silence and 99 is the track's own level in the mixer. It never goes above that. A quick turn moves it in steps of four.
+On the tape screen, hold `tape`. After half a second the reels make way for the selected track's level line, and the big number is its level at the head. Turn `blue`, `grey` or `orange`, or press `orange`, and it comes up right away. Turn `orange` and a mark goes down at the head: from there on, the track goes to that level. 0 is silence and 99 is the track's own level in the mixer. It never goes above that. A quick turn moves it in steps of four.
 
 `grey` picks how long the change takes, from **CUT** through **1/4 BEAT** and **1 BAR** up to **16 BARS**. It shows under the number and follows the tape's tempo. When there's already a mark at the head, the knobs change that one.
 
-Pick the track first with `T1` to `T4`. With 8 tracks, hold `tape` and press `T1` to `T4` for tracks 5 to 8.
+Pick the track first with `T1` to `T4`. With 8 tracks, hold `tape` and press `T1` to `T4` for tracks 5 to 8. A quick hold like that leaves the reels where they are.
 
 ![Track 3's level line with the tape key held: 79 at the head, reached over 1 beat, more marks further along](manual/held.png)
 
@@ -60,5 +60,6 @@ Let go of `tape` or stop the tape and the ride ends. During a ride `grey` and a 
 - On its own it covers tracks 1 to 4, and all eight with 8 tracks 17 or newer. With an older 8 tracks it covers tracks 1 to 4 only, until you update 8 tracks. Without 8 tracks it needs base 56 or newer to change the sound: on an older base the marks are still set and kept, but the sound stays as it is, and the held view says **NEEDS BASE 56** at the top right.
 - Take 8 tracks off and the marks on tracks 5 to 8 stay with the tape: they are not shown and not heard, and they come back when 8 tracks does. They still count toward the 128, and toward the ride's 120, so **FULL** can come up with fewer marks on the screen than that.
 - It runs alongside sidechain: a track can be ducked and follow its marks at once.
+- With 8 tracks, holding `tape` and turning `blue` jumps between marks. On its own, 8 tracks uses that turn for the selected track's volume, so set the volume in the mixer instead. Holding `tape` and turning `ochre` still sets the pan.
 - The tape's own undo and redo (hold `tape`, press an arrow) leave the marks as they are. While their popup is up, the held view steps aside so you can read it.
 - If another pack moves the tracks around on the tape screen, the marks follow them, as long as that pack says where it draws them (base 55 or newer).

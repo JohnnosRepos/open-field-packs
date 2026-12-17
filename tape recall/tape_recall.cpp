@@ -1,4 +1,4 @@
-// The pack `tape recall`, version 6, for OS 1.7.3 under the base whose mark is op1f_sounds_2: two parts behind one card
+// The pack `tape recall`, version 7, for OS 1.7.3 under the base whose mark is op1f_sounds_2: two parts behind one card
 // (tape_recall_card.s, written from recipe.json by tools/pack_build.py card):
 //   save_mod.cpp     save mod 4 by Reverdy-Carrasco (MIT, its notice at its top), adopted on 2026-12-06: the mixer's
 //                    pages 2 to 4, the master effect, M1 and M2 and the tape's speed, kept with each tape as the member

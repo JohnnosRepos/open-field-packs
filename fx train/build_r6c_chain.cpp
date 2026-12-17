@@ -1,4 +1,8 @@
 // Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
+// 2026-12-14: fx train 33 (his pick: "use the unit's real room"): under a base that measures the unit's room (base 77,
+// op1f_sound_free) a wagon is refused only when the unit has no time for it, not when the train's own fixed room is
+// full; the dial and the words say shares of the whole block; this pack's guard is off there (unit_room, room_left,
+// over_room). On an older base, fx train 32 as it was.
 // 2026-12-04: fx train 27 (step R40): a tap that moves the lamp off a wagon carrying a pack's effect in the train
 // gives that wagon's rack its own words first (open_wagon_page). Since 25 the rack kept running there on its Live's
 // words, last set for another effect on that knob or never (its rack ran on the unit's words while the wagon was the
@@ -998,6 +1002,34 @@ static const char* fx_name(int type) {
 }
 
 static u32 ceiling_of(int host) { return host == MASTER_HOST ? (u32)MASTER_CEILING : (u32)CEILING_CYCLES; }   // 20
+
+// 33 (his pick of 2026-12-14): the unit's room. A base that measures it (base 77: the mark op1f_sound_free_1 and the
+// word op1f_sound_free, both imported weak) says in op1f_sound_free() what one block (580,498 cycles) has free, in per
+// mille, under its guard's line at its heaviest moment. Under such a base a pick or a coupling is refused only when its
+// figure, in per mille of a block, is above that plus the figure of what the wagon carries now (room_left); the dial
+// and the words say shares of the whole block; this pack's own guard is off (guard_block: the base's switches a part
+// off on the unit's measured overload). A sound's train and the master's alike. On an older base both names are 0:
+// fx train 32's fixed room per train (ceiling_of), its words and its guard, unchanged.
+extern "C" const char sound_free_mark OP1F_NAMED("op1f_sound_free_1") __attribute__((weak));
+extern "C" unsigned op1f_sound_free() OP1F_NAMED("op1f_sound_free") __attribute__((weak));
+enum { MILLE_MUL = 1806, MILLE_SHIFT = 20, MILLE_CYCLES_MOST = 2000000, MILLE_FREE_MOST = 1000, TENTH_MUL = 6554, TENTH_SHIFT = 16 };
+static int unit_room() { return &sound_free_mark != 0 && &op1f_sound_free != 0; }
+// 33: cycles a block in per mille of a block, rounded up: 1806 / 2^20 for 1000 / 580,498 (0.02 % under), no division;
+// held to MILLE_CYCLES_MOST first, so that the product stays within 32 bits
+static u32 per_mille(u32 cycles) {
+    if (cycles > (u32)MILLE_CYCLES_MOST) cycles = MILLE_CYCLES_MOST;
+    return (cycles * (u32)MILLE_MUL + (1u << MILLE_SHIFT) - 1u) >> MILLE_SHIFT;
+}
+// 33: per mille in percent, rounded down (6554 / 2^16 for 1 / 10: exact below 16,000 per mille), and rounded up
+static u32 percent_down(u32 mille) { return (mille * (u32)TENTH_MUL) >> TENTH_SHIFT; }
+static u32 percent_up(u32 mille) { return percent_down(mille + 9u); }
+static u32 unit_free() { u32 f = op1f_sound_free(); return f > (u32)MILLE_FREE_MOST ? (u32)MILLE_FREE_MOST : f; }
+// 33 (the review): the base measures what the unit has free once a period (four seconds), so a figure let on since
+// is not in it yet. Every wagon's figure (per mille, its cargo's) as it was when op1f_sound_free last changed, or 8 s
+// after the last change of a train (mark_dirty), whichever came first (room_watch; room_of below).
+enum { ROOM_SETTLE_MS = 8000 };
+static u16 room_then[CHAINS][WAGONS];
+static u32 room_free_seen, room_snapped, room_changed, room_changed_ms;
 static const char* host_word(int host) { return host == MASTER_HOST ? "master" : host ? "drum" : "synth"; }   // 20: for the lines
 static int host_of(void* self) { return *(int*)((u8*)self + 0xc) ? 1 : 0; }
 static int* page_of(void* self) { return (int*)((u8*)self + 0x28); }
@@ -1335,7 +1367,7 @@ static void guard_block(int host, u32 slot) {
         g->flagged = 0;
         guard_count_clear(host);
     }
-    if (sum > ceiling_of(host)) {
+    if (sum > ceiling_of(host) && !unit_room()) {                           // 33: off under a base that measures the unit's room
         ++g->over;
         over_sum[host] += sum;
         for (int k = 0; k < WAGONS; ++k) { over_dt[host][k] += block_dt[host][k]; over_counted[host][k] += wagon_counted[host][k]; }
@@ -2604,6 +2636,8 @@ static void wish_frame(int host, u32 slot) {
 }
 
 static void mark_dirty(int host) {
+    room_changed = 1;                                          // 33: the snapshot of the figures follows 8 s on (room_watch)
+    room_changed_ms = st.ms;
     st.dirty[host] = 1;
     st.dirty_since[host] = (int)st.frames;
     if (!ls.keep_loaded) ls.loaded_slot[host] = -1;            // H5: the chain changed, the lamp goes out
@@ -2680,6 +2714,47 @@ static u32 chain_cost(int host, u32 slot, int except_knob, int with_type, int wi
         sum += wagon_cost(host, slot, k, except_knob >= 0);
     }
     return sum;
+}
+
+// 33 (the review): every wagon's figure taken anew (room_then) when what the unit has free changes, or 8 s after the
+// last change of a train; at the first look. From the frame, and before a pick or a coupling is weighed.
+static void room_watch() {
+    if (!unit_room()) return;
+    u32 f = unit_free();
+    if (room_snapped && f == room_free_seen && !(room_changed && st.ms - room_changed_ms >= (u32)ROOM_SETTLE_MS)) return;
+    for (int h = 0; h < HOSTS; ++h)
+        for (u32 s = 0; s < (h == MASTER_HOST ? 1u : (u32)SLOTS); ++s)
+            for (int k = 0; k < WAGONS; ++k) room_then[CI(h, s)][k] = (u16)per_mille(wagon_cost(h, s, k, 0));
+    room_free_seen = f;
+    room_changed = 0;
+    room_snapped = 1;
+}
+
+// 33: the room for a pick or a coupling on the knob under a base that measures the unit's room, per mille of a block:
+// what the unit has free, less what every other wagon of every train has gained since that was measured (what one has
+// lost given back), plus what this wagon carried then. So a turn does not climb on its own last pick, nor two couplings
+// pass on one free figure. Below 0 when the others' gains are more than the unit has free.
+static int room_of(int host, u32 slot, int knob) {
+    room_watch();
+    int gain = 0;
+    for (int h = 0; h < HOSTS; ++h)
+        for (u32 s = 0; s < (h == MASTER_HOST ? 1u : (u32)SLOTS); ++s)
+            for (int k = 0; k < WAGONS; ++k)
+                if (h != host || s != slot || k != knob) gain += (int)per_mille(wagon_cost(h, s, k, 0)) - (int)room_then[CI(h, s)][k];
+    return (int)unit_free() - gain + (int)room_then[CI(host, slot)][knob];
+}
+
+// 33: what the room leaves a pick or a coupling on the knob: under a base that measures the unit's room, room_of (at
+// least 0), per mille of a block; else (32) what the rest of the train leaves under its ceiling, in cycles a block. And
+// whether an effect of `with_cycles` (-1: the type's own) is over it.
+static u32 room_left(int host, u32 slot, int knob) {
+    if (unit_room()) { int r = room_of(host, slot, knob); return r < 0 ? 0u : (u32)r; }
+    u32 others = chain_cost(host, slot, knob, NONE, -1), ceiling = ceiling_of(host);
+    return others >= ceiling ? 0u : ceiling - others;
+}
+static int over_room(int host, u32 slot, int knob, int with_type, int with_cycles) {
+    if (unit_room()) return (int)per_mille(with_cycles >= 0 ? (u32)with_cycles : COST_MAX[with_type]) > room_of(host, slot, knob);
+    return chain_cost(host, slot, knob, with_type, with_cycles) > ceiling_of(host);
 }
 
 static int type_in_use(int host, u32 slot, int type, int except_knob) {
@@ -2819,8 +2894,9 @@ static u8 turn_passed[HOSTS][WAGONS];                          // 17: the knob's
 // and the presses), each a whole word, the knob last; read by the frame, which also ends a stand whose page is gone.
 static volatile int browse_knob[HOSTS] = { -1, -1, -1 };      // the knob whose turn stands on such an effect, or -1
 static volatile int browse_item[HOSTS], browse_type[HOSTS];   // the effect, an item of the picker's order; the type it stands on
-static volatile u32 browse_slot[HOSTS], browse_need[HOSTS], browse_left[HOSTS];   // the slot; its cost, and what the ceiling leaves it (cycles a block)
+static volatile u32 browse_slot[HOSTS], browse_need[HOSTS], browse_left[HOSTS];   // the slot; its cost, and what the ceiling leaves it (cycles a block; 33: room_left's, per mille of a block under a base that measures the unit's room)
 static volatile u32 browse_declared[HOSTS];                   // 32: that cost is what a pack's effect declares (not yet heard), for the line
+static volatile u32 browse_net[HOSTS], browse_free[HOSTS];    // 33: under base 77, the words: the need less what the wagon carried at the last measure, and the unit's free (per mille)
 static volatile u32 browse_stands;                            // stands since the start, for the log
 
 static void browse_end(int host) { browse_knob[host] = -1; }
@@ -2870,8 +2946,8 @@ static void pick(int host, int knob, int delta) {
         // 32: an uncoupled wagon costs nothing: its turn walks on as on an empty train (its coupling is held to the ceiling);
         // but the first wagon's turn is held to it still (31's rule): the unit's own effect switch couples it with no check
         int held = w->coupled || knob == mirror[CI(host, slot)];
-        int over = held && type >= 0 && chain_cost(host, slot, knob, type, e ? (int)pack_figure(e) : -1) > ceiling_of(host);   // 32: a pack's effect at its figure
-        if (!over && back && held && chain_cost(host, slot, knob, type, (int)pack_figure(riding)) > ceiling_of(host)) {
+        int over = held && type >= 0 && over_room(host, slot, knob, type, e ? (int)pack_figure(e) : -1);   // 32: a pack's effect at its figure; 33: the unit's room where the base says it
+        if (!over && back && held && over_room(host, slot, knob, type, (int)pack_figure(riding))) {
             over = 1;                                                        // 17: and it has to fit as that too
             over_as = riding;
         }
@@ -2879,13 +2955,17 @@ static void pick(int host, int knob, int delta) {
             // 20: the turn stands on it (17 went on to the next that fits): the wagon as it was, the page told what it
             // needs and what the rest of the train leaves it, FULL as 17 showed it
             turn_passed[host][knob] = 1;
-            u32 others = chain_cost(host, slot, knob, NONE, -1), ceiling = ceiling_of(host);
             browse_item[host] = item;
             browse_type[host] = type;
             browse_slot[host] = slot;
             browse_need[host] = over_as ? pack_figure(over_as) : COST_MAX[type];
             browse_declared[host] = over_as && !pack_heard(over_as) && pack_figure(over_as) == over_as->effect->cycles ? 1u : 0u;   // 32: its figure is what it declares
-            browse_left[host] = others >= ceiling ? 0u : ceiling - others;
+            browse_left[host] = room_left(host, slot, knob);                 // 33: per mille of a block under a base that measures the unit's room
+            if (unit_room()) {                                               // 33: the words read against the unit's FREE
+                int net = (int)per_mille(browse_need[host]) - (int)room_then[CI(host, slot)][knob];
+                browse_net[host] = net < 0 ? 0u : (u32)net;
+                browse_free[host] = unit_free();
+            }
             browse_knob[host] = knob;
             ++browse_stands;
             refuse(host, knob, type, rack_name_of(over_as));
@@ -2970,7 +3050,7 @@ static void set_coupled(int host, int knob, int coupled) {
     Wagon* w = &wagons[CI(host, slot)][knob];
     if (coupled && !w->coupled && w->type >= 0 && w->type < TYPES) {
         const char* name = cargo_name(host, slot, knob);
-        if (chain_cost(host, slot, knob, w->type, (int)cargo_cost(w->type, name, 1)) > ceiling_of(host)) {
+        if (over_room(host, slot, knob, w->type, (int)cargo_cost(w->type, name, 1))) {   // 33: the unit's room where the base says it
             refuse(host, knob, w->type, name);
             return;
         }
@@ -5440,6 +5520,17 @@ static void preset_load(int host, int row) {
     ls.loaded_slot[host] = s;
     ++ls.loads;
     u32 cost = chain_cost(host, slot, -1, NONE, -1);                              // H6f: a file the host wrote is not held to the ceiling the picks are; said in the log
+    if (unit_room()) {                                                            // 33: under base 77 the unit's room: the train's gain since the unit's free was measured against it
+        room_watch();
+        int gain = 0;
+        for (int k = 0; k < WAGONS; ++k) gain += (int)per_mille(wagon_cost(host, slot, k, 0)) - (int)room_then[CI(host, slot)][k];
+        u32 free = unit_free();
+        STOCK_LOG(3, LOG_FILE, 15, "presets: loaded slot %d (%s) onto %s s%u: %s, %s, %s, %s; %u/1000 of a block, the unit %u free%s; mirror knob %d%s", s + 1, presets.name[s], host_word(host), slot,
+                  wagon_word(host, slot, 0), wagon_word(host, slot, 1), wagon_word(host, slot, 2), wagon_word(host, slot, 3),
+                  per_mille(cost), free, gain > (int)free ? " (OVER THE UNIT'S ROOM)" : "",
+                  mirror[CI(host, slot)], moved_from < 0 ? "" : rack_name[CI(host, slot)][moved_from][0] ? " (moved from a pack's effect)" : " (moved from an empty wagon)");
+        return;
+    }
     STOCK_LOG(3, LOG_FILE, 15, "presets: loaded slot %d (%s) onto %s s%u: %s, %s, %s, %s; %u of %u cycles a block%s; mirror knob %d%s", s + 1, presets.name[s], host_word(host), slot,
               wagon_word(host, slot, 0), wagon_word(host, slot, 1), wagon_word(host, slot, 2), wagon_word(host, slot, 3),
               cost, ceiling_of(host), cost > ceiling_of(host) ? " (OVER THE BUDGET: the block may overrun)" : "",
@@ -6107,7 +6198,8 @@ extern "C" void op1f_chain_view(int host, Op1fChainView* out) {
     out->full = (int)st.frames < st.flash_until[host] || stand >= 0;
     out->refused_knob = stand >= 0 ? stand : out->full ? st.refused_knob[host] : -1;
     out->refused_type = stand >= 0 ? browse_type[host] : out->full ? st.refused_type[host] : -1;
-    out->cost_percent = (int)udiv(chain_cost(host, slot, -1, NONE, -1) * 100u, ceiling_of(host));
+    u32 cost = chain_cost(host, slot, -1, NONE, -1);
+    out->cost_percent = unit_room() ? (int)percent_down(per_mille(cost)) : (int)udiv(cost * 100u, ceiling_of(host));   // 33: a share of the whole block under a base that measures the unit's room
     out->turn_knob = st.turn_frame[host] ? st.turn_knob[host] : -1;
     out->turn_age = st.turn_frame[host] ? (int)st.frames - st.turn_frame[host] : 0x7fffffff;
     out->turn_move = st.turn_move[host];
@@ -6118,7 +6210,8 @@ extern "C" void op1f_chain_view(int host, Op1fChainView* out) {
 
 // 20: what the page shows of a turn's stand (browse_knob, above): the knob, or -1; the effect's name; the words that say
 // why, in percent of the ceiling (what it needs rounded up, what the rest of the train leaves it rounded down, so the
-// first is always the larger). From the frame function.
+// first is always the larger). From the frame function. 33: under a base that measures the unit's room, in percent of
+// the whole block, the second what the unit has free and the wagon's own figure (room_left).
 struct Op1fTrainStand { int knob; const char* name; char why[32]; };
 extern "C" void op1f_train_stand(int host, Op1fTrainStand* out) asm("op1f_train_stand");
 extern "C" void op1f_train_stand(int host, Op1fTrainStand* out) {
@@ -6130,9 +6223,11 @@ extern "C" void op1f_train_stand(int host, Op1fTrainStand* out) {
     if (knob < 0 || knob >= WAGONS || browse_slot[host] != gui_slot(host)) return;
     u32 ceiling = ceiling_of(host);
     char* p = put_text(out->why, "needs ");
-    p = put_u32(p, udiv(browse_need[host] * 100u + ceiling - 1u, ceiling));
+    if (unit_room()) p = put_u32(p, percent_up(browse_net[host]));   // 33: shares of the whole block: the net need, the unit's free (PERFS's FREE)
+    else p = put_u32(p, udiv(browse_need[host] * 100u + ceiling - 1u, ceiling));
     p = put_text(p, "%, ");
-    p = put_u32(p, udiv(browse_left[host] * 100u, ceiling));
+    if (unit_room()) p = put_u32(p, percent_down(browse_free[host]));
+    else p = put_u32(p, udiv(browse_left[host] * 100u, ceiling));
     p = put_text(p, "% free");
     *p = 0;
     out->name = order_name(browse_item[host]);
@@ -6388,7 +6483,7 @@ static void stand_log(int host, u32 slot) {
     for (int k = 0; k < WAGONS; ++k) c[k] = k == knob ? 0u : wagon_cost(host, slot, k, 1);
     STOCK_LOG(3, LOG_FILE, 48, "chain stand: %s s%u knob %d on '%s', %s %u: knobs 0-3 count %u %u %u %u (first %d), leave %u of %u",
               host_word(host), slot, knob, order_name(browse_item[host]), browse_declared[host] ? "declared" : "measured", browse_need[host], c[0], c[1], c[2], c[3],   // 32
-              mirror[CI(host, slot)], browse_left[host], ceiling_of(host));
+              mirror[CI(host, slot)], browse_left[host], unit_room() ? 1000u : ceiling_of(host));   // 33: per mille of a block under a base that measures the unit's room
 }
 
 static void frame_host(int host) {
@@ -6488,7 +6583,7 @@ static void frame_host(int host) {
                 int coupled = wagons[CI(host, slot)][k].coupled;                       // 17: as it stands: a coupling over the ceiling is refused
                 int gap = st.press_ms[host][k] - st.last_turn_ms[host][k];         // H3b: every hold logged with the turn before it, for the read-out (H4b: in ms)
                 STOCK_LOG(3, LOG_FILE, 8, "chain hold: knob %d %s, the last turn %d ms before the press", k,
-                          coupled ? "coupled" : wanted ? "refused, over the ceiling" : "uncoupled", gap > 99999 ? 99999 : gap);
+                          coupled ? "coupled" : wanted ? (unit_room() ? "refused, over the unit's room" : "refused, over the ceiling") : "uncoupled", gap > 99999 ? 99999 : gap);   // 33
             }
         }
     }
@@ -6890,6 +6985,7 @@ extern "C" void op1f_chain_frame(u16* fb) {
     st.last_cycles = now;
     for (int h = 0; h < HOSTS; ++h)
         for (u32 s = 0; s < (h == MASTER_HOST ? 1u : (u32)SLOTS); ++s) if (!initialised[CI(h, s)]) init_slot(h, s);
+    room_watch();                                                  // 33: the wagons' figures when the unit's free was last measured
     measures_frame();                                              // 32: the measures kept over a restart: read once the list is known, written when due
     gauge_frame();                                              // 32: the packs' effects' windows folded, then a train over its ceiling
     guard_frame();

@@ -9,7 +9,7 @@ On the tape:
 - **Hold tape + press T1 to T4**: select track 5 to 8. T1 to T4 on their own still pick 1 to 4.
 - **Hold tape + hold T1 to T4**: solo track 5 to 8, the same way holding T1 to T4 solos 1 to 4. Hold several to solo them together.
 - **Hold tape + shift + T1 to T4**: mute or unmute track 5 to 8. Shift + T1 to T4 still mutes 1 to 4.
-- **Hold tape + blue / ochre**: volume and pan of the selected track, any of the eight.
+- **Hold tape + blue / ochre**: volume and pan of the selected track, any of the eight. With tape automation on, hold tape + blue jumps between its marks instead: set the volume in the mixer.
 
 In the mixer, on the levels page:
 
@@ -31,9 +31,13 @@ One thing to watch: if you record on that tape without the pack, the firmware ma
 
 MIDI control of tracks 5 to 8 (channels 5 to 8 should set their level, pan and mute), and the cassette and mini-disc tape styles with eight tracks. Importing a file onto `track_5.wav` to `track_8.wav` in disk mode is not supported: don't.
 
-## Next version: a stage for each tape track
+## Version 22
 
-The next version changes nothing you see or hear either. It lets other packs put effects on each tape track, tracks 5 to 8 included, through `op1f_ext_stage_join`, and it offers `op1f_mixer_page`, so such a pack can tell whether the mixer shows tracks 1 to 4 or 5 to 8. If none of your packs joins, it does what 21 does.
+Version 22 changes nothing you see or hear on its own. It gives other packs a place to work on each tape track's sound, tracks 5 to 8 included, so a pack that puts effects on tape tracks can now reach all eight, and several such packs can do it at once. Those effects only run while the tape moves: with the tape stopped, none of them runs, so an echo's tail stops with the tape. It also lets such a pack see whether the mixer shows tracks 1 to 4 or 5 to 8. If none of your packs uses it, 22 does exactly what 21 did.
+
+Version 22 has run on a unit, on open-field 0.54 with 51 packs and a small test pack that joined the stage: the test pack was called once for every block of sound while the tape played and not at all once it stopped, the duck page under shift + mixer showed all eight tracks, and there was no fault in the unit's log.
+
+To go back, copy 8 tracks 21 over it: [its file is at commit `48afb1b`](https://github.com/LaP0573/open-field-packs/raw/48afb1b1e490d6cd734c33433badbb17d01f9f0f/8%20tracks.pack).
 
 ### For other packs: a stage for each tape track
 

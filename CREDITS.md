@@ -30,6 +30,8 @@ The master settings each tape keeps in `tape recall` 5 are [save mod](https://gi
 
 In `tape recall` 6, putting the master effect on in the unit's own order, so that a tape change no longer stops the unit after another pack's effect rode the master, is from [pull request 52](https://github.com/LaP0573/open-field-packs/pull/52), by [atticusmas](https://github.com/atticusmas); the note while the sounds load and the file work spread over more frames answer [issue 53](https://github.com/LaP0573/open-field-packs/issues/53), also by atticusmas.
 
+In `tape recall` 7, clearing the sounds of deleted tapes and the drum sounds' save spread over frames answer the rest of [issue 53](https://github.com/LaP0573/open-field-packs/issues/53), by [atticusmas](https://github.com/atticusmas).
+
 The audio of tracks 5 to 8 in the disk mode's `track_5.wav` to `track_8.wav`, in `8 tracks` 19, answers [issue 39](https://github.com/LaP0573/open-field-packs/issues/39) and is from [pull request 43](https://github.com/LaP0573/open-field-packs/pull/43), by [alexthescott](https://github.com/alexthescott).
 
 The simpler pages behind the setting LIGHT VISUALS, in `fx train` 30, `sidechain` 11, `lfo` 15 and `maestro` 17, are a contributor's work. In `lfo` 15 the knob-click guard is theirs too, and the fix for knob turns on another pack's effect page answers their report.
@@ -38,10 +40,16 @@ The light UFO page of `lfo` 17, which draws each kind of LFO as it moves, is the
 
 The round tiles of `maestro` 18's light look, with their lettering and short chord names, and its top row are the same contributor's work; the voicings, the bass on hold at first and the right half's order by how far the voices move started in their version too.
 
+Most of `maestro` 21 comes from iofthebehodler's Maestro Extended (their v121 to v164): the left chords and the suggestions sounding together, the copy with the ochre knob, an empty key set up with shift, a new root with shift alone, turns that leave the sound alone, the settings opened by a red press, chords and melody on the grey turn, the black keys that follow the chord, the light look's lead-sheet names and plainer top row, deleting a save from the set browser, FEEL under the red knob, the 1/2 and 1/4t rates (1/32t with them) and the play modes' order.
+
 The text on `sidechain` 11's light page is drawn from the [DejaVu fonts](https://dejavu-fonts.github.io/), under the Bitstream Vera licence: Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. Bitstream Vera is a trademark of Bitstream, Inc. DejaVu changes are in public domain.
 
 A wagon's knob passing by the unit's own effects that another pack hides, in `fx train` 31, is from [pull request 33](https://github.com/LaP0573/open-field-packs/pull/33), by [atticusmas](https://github.com/atticusmas).
 
 The four names `tape automation` 13 offers to themes, so that a theme can draw the level page its own way, answer [issue 58](https://github.com/LaP0573/open-field-packs/issues/58), by [hasis](https://github.com/hasis).
 
+The level page of `tape automation` 14 waiting half a second, or for a knob, so that holding tape to pick a track leaves the tape screen as it is, answers [issue 67](https://github.com/LaP0573/open-field-packs/issues/67), by [hasis](https://github.com/hasis).
+
 Counting each wagon at what its effect really takes, the free turn of an uncoupled wagon and the tap that only ends a stop, in `fx train` 32, answer [issue 26](https://github.com/LaP0573/open-field-packs/issues/26) by [hooligan333](https://github.com/hooligan333), who measured nine packs' effects on a unit.
+
+A stage for each tape track in `8 tracks` 22, where any number of packs can put effects on each track while the tape plays, is from [pull request 31](https://github.com/LaP0573/open-field-packs/pull/31), by [galfaroth](https://github.com/galfaroth).

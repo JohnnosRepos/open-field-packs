@@ -2,12 +2,12 @@
  "about": "What a build of this repository gives: the size and the SHA-256 of each pack file. build.py holds its results and the files at the top to these, and its option --update writes them anew after a change that is meant to change a pack.",
  "files": {
   "8 tracks.pack": {
-   "bytes": 112256,
-   "sha256": "59d52504185eef832c1d47d1c5a733788db04dd117f47d8188f831220d2f5197"
+   "bytes": 114792,
+   "sha256": "079d88c948abc04a1af2e636ed5061e646323c12a3c6874c6e0985a1b2dec0a4"
   },
   "fx train.pack": {
-   "bytes": 487797,
-   "sha256": "ee59c01d22e1cc12fe058c2c44efa5fee7dc0064025f41a4877bc5ad5b37fe8d"
+   "bytes": 491289,
+   "sha256": "3dbf8236310472b96624298e947792b9518ba1c625078abd3eb9d24b479fa6b6"
   },
   "lfo.pack": {
    "bytes": 566758,
@@ -18,12 +18,12 @@
    "sha256": "789e4b81b7ec5bfb7f882ae10b16301c9f942f3b5386253373f6ad62f521b033"
   },
   "tape automation.pack": {
-   "bytes": 24488,
-   "sha256": "c840c3048385075f9fd7c261875453ea9d7f3a816c9d6f08ba92a9cd98c1fec1"
+   "bytes": 24848,
+   "sha256": "d42e532877e771b9585b197882ae43c924ee200eb50da00a4eaaca84b549cb95"
   },
   "tape recall.pack": {
-   "bytes": 34236,
-   "sha256": "19adf84c156a31eb3109fdeba8b33fee7f46c222631f16e96634b64c096733db"
+   "bytes": 40988,
+   "sha256": "7a32de7b63aa4a6f32c07aa103600e66cf0412334228a09f982e32d73b878b27"
   }
  }
 }
