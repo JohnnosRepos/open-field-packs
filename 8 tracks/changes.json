@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "version": 22,
+      "date": "2026-12-17",
+      "items": [
+        "Other packs can put effects on each tape track, tracks 5 to 8 included, while the tape moves."
+      ]
+    },
+    {
       "version": 21,
       "date": "2026-12-08",
       "items": [

@@ -1,4 +1,8 @@
 // Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
+// Step R72, the pack 8 tracks, edited in place: where the stages unit (8 tracks/build_r72_ext_stages.cpp) is linked,
+// its call once a frame (op1f_ext_stages_frame: a line on the log for each stage joined and each one switched off for
+// a call that took too long). Without that unit nothing changes.
+//
 // Step R50, the pack 8 tracks (version 17), edited in place: where the tape view unit (8 tracks/build_r50_tape_view.cpp) is
 // linked, its call once a frame (op1f_tape_view_frame: the eight lanes said to the base while the tape screen shows).
 // Without that unit nothing changes.
@@ -114,6 +118,7 @@ extern "C" u32 OP1F_WEAK op1f_ext_solo_stock_blocks OP1F_NAMED("op1f_ext_solo_st
 // R50 (8 tracks 17, 8 tracks/build_r50_tape_view.cpp): the tape screen's lanes said to the base. Weak, so a link without
 // that unit is as before.
 extern "C" void OP1F_WEAK op1f_tape_view_frame(const Op1fFrame* now) OP1F_NAMED("op1f_tape_view_frame");
+extern "C" void OP1F_WEAK op1f_ext_stages_frame() OP1F_NAMED("op1f_ext_stages_frame");   // R72: the stages' joins and switch-offs, on the log
 
 // Asked weakly: the base's count of the pictures it served, and a function of the pack `sidechain`, which says that
 // pack runs.
@@ -261,6 +266,7 @@ extern "C" void eight_tracks_frame(const Op1fFrame* now) {
     if (framed && op1f_mixer_page && now->mode != (unsigned)MODE_MIXER) op1f_mixer_page = 0;   // the key's release went elsewhere
     if (framed && solo_there()) op1f_solo_frame(now->mode);           // R6g: out of the tape, no hold of tracks 5-8 lasts
     if (framed && &op1f_tape_view_frame != 0) op1f_tape_view_frame(now);   // R50: the eight lanes, to the base's tape view
+    if (&op1f_ext_stages_frame != 0) op1f_ext_stages_frame();         // R72: a line for a stage joined or switched off
     op1f_tape_keeps_frame();                                          // R4b: a tape told of, and the base's values of the tape
     op1f_sums_frame();                                                // sums learnt by reading on their way to the file, the sums' log lines
     op1f_xmap_frame();                                                // binds the mounted tape's extension file to its json

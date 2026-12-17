@@ -51,3 +51,5 @@ The four names `tape automation` 13 offers to themes, so that a theme can draw t
 The level page of `tape automation` 14 waiting half a second, or for a knob, so that holding tape to pick a track leaves the tape screen as it is, answers [issue 67](https://github.com/LaP0573/open-field-packs/issues/67), by [hasis](https://github.com/hasis).
 
 Counting each wagon at what its effect really takes, the free turn of an uncoupled wagon and the tap that only ends a stop, in `fx train` 32, answer [issue 26](https://github.com/LaP0573/open-field-packs/issues/26) by [hooligan333](https://github.com/hooligan333), who measured nine packs' effects on a unit.
+
+A stage for each tape track in `8 tracks` 22, where any number of packs can put effects on each track while the tape plays, is from [pull request 31](https://github.com/LaP0573/open-field-packs/pull/31), by [galfaroth](https://github.com/galfaroth).

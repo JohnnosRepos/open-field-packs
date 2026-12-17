@@ -31,6 +31,47 @@ One thing to watch: if you record on that tape without the pack, the firmware ma
 
 MIDI control of tracks 5 to 8 (channels 5 to 8 should set their level, pan and mute), and the cassette and mini-disc tape styles with eight tracks. Importing a file onto `track_5.wav` to `track_8.wav` in disk mode is not supported: don't.
 
+## Version 22
+
+Version 22 changes nothing you see or hear on its own. It gives other packs a place to work on each tape track's sound, tracks 5 to 8 included, so a pack that puts effects on tape tracks can now reach all eight, and several such packs can do it at once. Those effects only run while the tape moves: with the tape stopped, none of them runs, so an echo's tail stops with the tape. It also lets such a pack see whether the mixer shows tracks 1 to 4 or 5 to 8. If none of your packs uses it, 22 does exactly what 21 did.
+
+Version 22 has run on a unit, on open-field 0.54 with 51 packs and a small test pack that joined the stage: the test pack was called once for every block of sound while the tape played and not at all once it stopped, the duck page under shift + mixer showed all eight tracks, and there was no fault in the unit's log.
+
+To go back, copy 8 tracks 21 over it: [its file is at commit `48afb1b`](https://github.com/LaP0573/open-field-packs/raw/48afb1b1e490d6cd734c33433badbb17d01f9f0f/8%20tracks.pack).
+
+### For other packs: a stage for each tape track
+
+The firmware mixes tracks 1 to 4 into the tape's sums, and 8 tracks adds 5 to 8 to them, all in one call: there was no place where a pack could work on one track's sound. Now any number of packs can join a stage there, the way `op1f_track_gain_join` takes the tracks' levels.
+
+A pack declares `op1f_ext_stage_join` weak and calls it once, with its own card and a function of its own, `op1f_ext_stage_join(card, fn)` where `fn(shares)`, from any thread but the audio thread (its frame function is the usual place), the way the base's `op1f_tape_gain_join` takes them. It answers 1 when `fn` is on the list, 0 when the card or `fn` is missing or the list is full (8 functions). There is no leave: a pack with nothing to do returns at once. 8 tracks puts a line on the log with the pack's name when it joins.
+
+8 tracks then calls every joined function in turn, in the order they joined, once every block, after it has made tracks 5 to 8 and before it adds them into the sums:
+
+| What | Where it stands when `fn` runs |
+| --- | --- |
+| Tracks 5 to 8 | `shares` is `op1f_ext_share` itself: 4 tracks of 128 words (64 left, then 64 right, Q31), each track's share after its strip and the tape level, zeros for a track that added nothing. `fn` changes them in place; each function gets what the one before it left |
+| Tracks 1 to 4 | In the firmware's own per-track buffers, after their strip and the tape level, and in the tape's sums, which hold nothing else yet. `fn` may change them there, and then adds what it changed into the sums itself |
+
+After the last function 8 tracks adds the four shares into the sums, track 5 first. So `op1f_ext_share` stays exactly what 8 tracks put into the sums, the stages included, and a pack that takes a track's share back out of the sums takes out what went in. A track whose stage still sounds (an echo's tail after the track went quiet) counts as adding that block: its `op1f_ext_share_at` moves on.
+
+The stages run on the audio thread, inside the tape mixer's call, and that call only runs while the tape moves: with the tape stopped, no stage runs. A pack that wants a tail to ring on after STOP has to play it from somewhere else. Nothing in a stage may wait: no log, no file, no division.
+
+The base times every part a pack runs, but a stage falls inside the tape mixer's call, which counts as the unit's own tape. So 8 tracks times each stage's call itself, in the processor's cycles. A call that takes more than 290,000 cycles (the base's own limit for a stage) switches that stage off until the next start: 8 tracks no longer calls it, tracks 5 to 8 play on without it, the stages after it still run, and the log says so with the pack's name:
+
+`ext stage: 'name' switched off until the next start: one call took N cycles, more than 290000; tracks 5 to 8 play on without it`
+
+Other packs can read each stage's time, beside `op1f_ext_share`, all declared weak:
+
+| Name | What |
+| --- | --- |
+| `op1f_ext_stage_joins` | How many stages joined |
+| `op1f_ext_stage_card[k]` | The card of the pack whose stage joined at place `k` |
+| `op1f_ext_stage_cycles[k]` | The cycles of place `k`'s call in the last block it ran in |
+| `op1f_ext_stage_most[k]` | The most cycles one call of place `k` took since the start |
+| `op1f_ext_stage_off` | Bit `k` set when place `k` was switched off |
+
+`op1f_mixer_page` is one byte: not 0 while the mixer key is held on the mixer's levels page, when the knobs and the screen address tracks 5 to 8. A pack reads it, never writes it, and declares it weak.
+
 ## Version 21
 
 Version 21 changes nothing you see or hear: its code is 20's, byte for byte. It offers one more name to other packs, `op1f_ext_params`: the level, pan and mute of tracks 5 to 8, kept the way the firmware keeps them for tracks 1 to 4. A pack that needs a track's mixer settings, say to bounce a track through its effects at the level it plays at, can now read them for all eight tracks. If none of your packs asks for it, 21 does exactly what 20 did.

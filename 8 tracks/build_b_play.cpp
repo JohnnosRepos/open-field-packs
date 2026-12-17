@@ -165,6 +165,11 @@ extern "C" int __attribute__((weak)) op1f_ext_solo_heard(u32 t) asm("op1f_ext_so
 // Step R44 (build_r44_track_gains.cpp, 8 tracks 16): the levels of the tracks from any number of packs, beside the duck's.
 extern "C" void op1f_track_gains_block() asm("op1f_track_gains_block");                               // the joined packs' gains: into the solo words (1-4) and op1f_track_gain
 extern "C" i32 op1f_track_gain[ALL_TRACKS] asm("op1f_track_gain");                                   // Q31 per track, 0x7fffffff while no pack joined
+// Step R72 (build_r72_ext_stages.cpp): a stage for each tape track, from any number of packs (op1f_ext_stage_join).
+// Run inside this call, so only while the tape moves: after tracks 5 to 8 are made, before they go into the sums.
+// Each call is timed there, and a stage whose call runs past 290,000 cycles is not called again until the next start.
+extern "C" volatile u32 op1f_ext_stage_joins asm("op1f_ext_stage_joins");                         // how many joined, 0 for none
+extern "C" void op1f_ext_stages_block(u32 count, i32* shares) asm("op1f_ext_stages_block");      // each joined stage in turn on the shares
 
 static inline i32 mult_t(i32 a, i32 b) {                            // R = Ra * Rb (T): fraction multiply, truncated
     i32 r;
@@ -360,21 +365,28 @@ extern "C" int op1f_read_block_ext(int speed, void* state, int rolling) {
 // What a pack reads (the whole contract; nothing here is fitted to one pack):
 //   * op1f_ext_share[t], t = 0 to 3 for tracks 5 to 8: 128 words, 64 left then 64 right, Q31: per sample exactly the
 //     value 8 tracks added for track 5 + t into the tape's left and right sums in this block, after the track's strip
-//     (volume, pan, mute, the duck, the joined gains, the solo) and the tape level; 0 for a sample its window gives
-//     nothing for. 8 tracks adds a sample's shares of the tracks it played together, track 5 first, with the
+//     (volume, pan, mute, the duck, the joined gains, the solo) and the tape level, and after the stages joined
+//     through op1f_ext_stage_join, if any did; 0 for a sample its window gives nothing for. 8 tracks adds a sample's
+//     shares of the tracks it played together, track 5 first, with the
 //     saturating add (R = Ra + Rb (S)), and that into the sums the firmware's tracks 1 to 4 left there.
 //   * op1f_ext_share_blocks: 8 tracks' count of blocks of 64 samples, one more first thing in every call of
 //     op1f_mixer_ext (every block while the tape moves), whatever the tracks hold. It wraps after 2^32 blocks.
 //   * op1f_ext_share_at[t]: op1f_ext_share_blocks of the block that last wrote track 5 + t's 128 words in full. A
 //     reader takes track 5 + t's words as this block's share when op1f_ext_share_at[t] == op1f_ext_share_blocks;
 //     otherwise the track added nothing to this block's sums (a silent window, a tape without tracks 5 to 8, a cache
-//     of four tracks) and its words are an older block's.
+//     of four tracks) and its words are an older block's. With a stage, a track whose words the stage left not all
+//     zero added them, silent window or not.
 //   * Threads: 8 tracks writes the three on the audio thread inside op1f_mixer_ext, before it calls the firmware's
 //     mixer; a reader reads them on the audio thread after that in the same block, from a hook at the firmware
 //     mixer's entry, where the sums stand as 8 tracks left them. On any other thread they belong to no block in
 //     particular. Only 8 tracks writes them; a reader writes none of them.
 //   * A reader declares the three names weak (__attribute__((weak))), so that it loads where 8 tracks does not run:
 //     each name is 0 there, and tracks 5 to 8 add nothing to the sums.
+//   * Beside them, the joined stages' time (build_r72_ext_stages.cpp): op1f_ext_stage_cycles[k] and
+//     op1f_ext_stage_most[k], the cycles of place k's call in the last block and the most one call took, with
+//     op1f_ext_stage_card[k] (whose stage), op1f_ext_stage_joins (how many) and op1f_ext_stage_off (bit k: switched
+//     off for a call past 290,000 cycles). Written on the audio thread as the stages run, before the shares go into
+//     the sums; declared weak by a reader, as the three above.
 extern "C" i32 op1f_ext_share[EXT_TRACKS][2 * BLOCK_SAMPLES] asm("op1f_ext_share");
 extern "C" volatile u32 op1f_ext_share_blocks asm("op1f_ext_share_blocks");
 extern "C" volatile u32 op1f_ext_share_at[EXT_TRACKS] asm("op1f_ext_share_at");
@@ -389,6 +401,11 @@ extern "C" void op1f_mixer_ext(int speed, void* state) asm("op1f_mixer_ext");
 extern "C" void op1f_mixer_ext(int speed, void* state) {
     u32 block = op1f_ext_share_blocks + 1;                             // R60: this block's number, first thing in every call
     op1f_ext_share_blocks = block;
+    const u32 staged = op1f_ext_stage_joins;                           // once: the stages joined; their shares go to them, then into the sums
+    u32 played = 0;                                                    // with a stage: the tracks whose window gave this block
+    if (staged)
+        for (u32 t = 0; t < EXT_TRACKS; ++t)
+            for (u32 i = 0; i < 2 * BLOCK_SAMPLES; ++i) op1f_ext_share[t][i] = 0;
     if (ext_count) {
         u32 track_of[EXT_TRACKS];                                      // the active tracks, in job order
         u32 count = 0;
@@ -446,6 +463,7 @@ extern "C" void op1f_mixer_ext(int speed, void* state) {
                         i32 share_right = mult_t(gain, out_right);
                         op1f_ext_share[t][i] = share_left;
                         op1f_ext_share[t][BLOCK_SAMPLES + i] = share_right;
+                        if (staged) continue;                          // added after the stage
                         sum_left = add_s(sum_left, share_left);
                         sum_right = add_s(sum_right, share_right);
                     }
@@ -470,7 +488,10 @@ extern "C" void op1f_mixer_ext(int speed, void* state) {
                 }
                 level = sat16((i32)level + delta);
             }
-            for (u32 k = 0; k < count; ++k) op1f_ext_share_at[track_of[k]] = block;   // R60: these tracks' 128 words are this block's
+            for (u32 k = 0; k < count; ++k) {
+                if (staged) played |= 1u << track_of[k];               // their words are this block's once the stage ran
+                else op1f_ext_share_at[track_of[k]] = block;           // R60: these tracks' 128 words are this block's
+            }
             for (u32 t = 0; t < EXT_TRACKS; ++t) {                      // B3a: the block's peak, as stock's VU words
                 u32 vu = peak[t] >> 16;
                 if (vu > op1f_ext_vu[t]) op1f_ext_vu[t] = (u16)vu;
@@ -478,6 +499,35 @@ extern "C" void op1f_mixer_ext(int speed, void* state) {
             ++op1f_ext_play_blocks;
             op1f_ext_play_tracks += count;
             if (active) ++op1f_ext_play_active;
+        }
+    }
+    if (staged) {                                                      // the stage, then the shares into the sums
+        op1f_ext_stages_block(staged, &op1f_ext_share[0][0]);
+        u32 sounding = played;
+        for (u32 t = 0; t < EXT_TRACKS; ++t) {
+            if (sounding & (1u << t)) continue;
+            u32 any = 0;
+            for (u32 i = 0; i < 2 * BLOCK_SAMPLES; ++i) any |= (u32)op1f_ext_share[t][i];
+            if (any) sounding |= 1u << t;                              // a tail the stage still sounds
+        }
+        if (sounding) {
+            int added = 0;
+            for (u32 i = 0; i < BLOCK_SAMPLES; ++i) {
+                i32 sum_left = 0, sum_right = 0;
+                for (u32 t = 0; t < EXT_TRACKS; ++t) {                  // track 5 first, as without a stage
+                    if (!(sounding & (1u << t))) continue;
+                    sum_left = add_s(sum_left, op1f_ext_share[t][i]);
+                    sum_right = add_s(sum_right, op1f_ext_share[t][BLOCK_SAMPLES + i]);
+                }
+                if (sum_left | sum_right) {
+                    added = 1;
+                    SUM_LEFT[i] = add_s(SUM_LEFT[i], sum_left);
+                    SUM_RIGHT[i] = add_s(SUM_RIGHT[i], sum_right);
+                }
+            }
+            if (added) ++op1f_ext_play_active;
+            for (u32 t = 0; t < EXT_TRACKS; ++t)
+                if (sounding & (1u << t)) op1f_ext_share_at[t] = block;
         }
     }
     STOCK_MIXER(speed, state);
