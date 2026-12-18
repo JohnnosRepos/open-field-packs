@@ -541,11 +541,17 @@ extern "C" int op1f_chunks_service(int flush_only, int loop_a, int loop_b) {
 //   join_end_count   the tape side's: a run it ended itself after JOIN_TAKES_MOST joined takes
 //   join_end_reset   op1f_snapshots_reset's: the run on when the snapshots were reset (a tape switch, an erase)
 //   join_end_time    the frame's (op1f_undo_join_frame): a run still on JOIN_MS after the frame first saw it
-// A run is joined while join_asked is odd and none of the three ends names it. A pack that never says 0 (a crash, a
+//   join_step        the tape side's: the live record the run's first take made, one lower for each oldest record
+//                    given up since (drop_oldest_six), -1 once that record itself is given up
+//   join_end_moved   the tape side's: a run it ended because the live record is no longer join_step, or a redo
+//                    waits (an undo pressed during the run): a joined take would then write into the step from
+//                    before the run, and the redo steps would stay. That take is a step of its own, as ever
+// A run is joined while join_asked is odd and none of the four ends names it. A pack that never says 0 (a crash, a
 // bug, a page closed halfway) so joins at most JOIN_TAKES_MOST takes, for JOIN_MS, and never past a tape switch; each
 // end by 8 tracks says so in the log once.
 enum { JOIN_TAKES_MOST = 4096, JOIN_MS = 20000 };
-static volatile u32 join_asked, join_begun, join_takes, join_end_count, join_end_reset, join_end_time;
+static volatile u32 join_asked, join_begun, join_takes, join_end_count, join_end_reset, join_end_time, join_end_moved;
+static volatile i32 join_step = -1;
 static u32 join_seen, join_seen_ms;   // the frame's own: the run it saw on, and when
 extern "C" int op1f_undo_join(int on) asm("op1f_undo_join");
 extern "C" int op1f_undo_join(int on) {
@@ -556,7 +562,7 @@ extern "C" int op1f_undo_join(int on) {
 }
 static u32 join_run() {                            // the run that joins now, 0 for none
     const u32 a = join_asked;
-    if (!(a & 1u) || a == join_end_count || a == join_end_reset || a == join_end_time) return 0;
+    if (!(a & 1u) || a == join_end_count || a == join_end_reset || a == join_end_time || a == join_end_moved) return 0;
     return a;
 }
 // From 8 tracks' frame (the display thread): a run on for JOIN_MS is ended.
@@ -610,6 +616,7 @@ static int drop_oldest_six() {                  // stock drop_oldest_snapshot 0x
     if (!STOCK_DROP_OLDEST()) return 0;         // refused at record 0: nothing changed
     STOCK_MEMMOVE(op1f_ext_records[0], op1f_ext_records[1], (MAX_SNAPSHOTS - 1) * sizeof(op1f_ext_records[0]));
     ++op1f_snapshots_dropped;
+    if (join_step >= 0) join_step = join_step - 1;   // 22: the records moved down one; the run's own given up: -1
     return 1;
 }
 
@@ -619,6 +626,10 @@ extern "C" void op1f_take_snapshot_ex(int min_free, int tag) {
     if (run && run == join_begun && join_takes >= (u32)JOIN_TAKES_MOST) {
         join_end_count = run;
         STOCK_LOG(2, STORE_LOG_FILE, 17, "snapshots: a join of undo steps reached %d joined takes and is ended", (int)JOIN_TAKES_MOST);
+    } else if (run && run == join_begun && (CURRENT_SNAPSHOT != join_step || CURRENT_SNAPSHOT + 1 != SNAPSHOT_COUNT)) {
+        join_end_moved = run;                      // an undo during the run: this take is a step of its own
+        STOCK_LOG(2, STORE_LOG_FILE, 20, "snapshots: the undo moved during a join of undo steps (live %d, the join's %d, %d record(s)): the join is ended",
+                  (int)CURRENT_SNAPSHOT, (int)join_step, (int)SNAPSHOT_COUNT);
     } else if (run && run == join_begun) {         // joining the step begun: its room and the mark, no new record
         if (join_takes == 0) {
             // A second edit joins: the step's tag goes to -1, so that undo and redo reload the range the whole step
@@ -638,13 +649,15 @@ extern "C" void op1f_take_snapshot_ex(int min_free, int tag) {
         STOCK_MARK_MAP_DIRTY();
         return;
     }
-    if (run && run != join_begun) { join_begun = run; join_takes = 0; }   // this take begins the run's step
+    const int begins = run && run != join_begun ? 1 : 0;            // this take begins the run's step
+    if (begins) { join_begun = run; join_takes = 0; join_step = -1; }
     while (CURRENT_SNAPSHOT + 1 >= MAX_SNAPSHOTS) {
         if (!drop_oldest_six()) break;          // cannot happen: the live record is record 7 here
     }
     i32 previous = CURRENT_SNAPSHOT;
     STOCK_TAKE_SNAPSHOT();                      // the array is not full, so stock drops nothing inside
     i32 current = CURRENT_SNAPSHOT;
+    if (begins) join_step = current;            // before the room below, whose drops move it down
     if (current != previous && current > 0 && current < MAX_SNAPSHOTS && previous >= 0 && previous < MAX_SNAPSHOTS)
         STOCK_MEMCPY(op1f_ext_records[current], op1f_ext_records[previous], sizeof(op1f_ext_records[0]));
     if (current >= 0 && current < MAX_SNAPSHOTS)
