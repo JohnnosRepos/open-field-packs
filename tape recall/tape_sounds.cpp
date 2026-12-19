@@ -12,7 +12,7 @@
 // It uses the base's calls alone (op1f_sound_load for version 1's files; base 58's op1f_sound_set_save,
 // op1f_sound_give and op1f_sound_set_load; the tape's value, the setting, the folder's files; for the tidy base 79's
 // op1f_tape_place, op1f_folders, op1f_list_in, op1f_remove_folder and names <sub>/<file>) and
-// names no place of the firmware. Everything happens in the frame function, on the display thread, at most one call
+// names no place of the firmware but the file calls of the tidy's look (tape recall 8). Everything happens in the frame function, on the display thread, at most one call
 // that writes on a file a frame (a set save, a marker written or removed, a file removed, or one write of the journal;
 // or four gives), so that the long ones stand alone in their frames (a drum set save took 87 to 135 ms on an emulated
 // unit with the unit's timing, a journal write about 4); `changed` only records bits. Its own state
@@ -40,6 +40,9 @@
 // Tape recall 7 adds the tidy (below, "the tidy"): once a start, on base 79 (the marks op1f_tapes_1 and
 // op1f_sub_folders_1, taken as weak names), the sets of ids that no tape on the unit holds and the journal does not
 // name are removed (a deleted tape's set was never removed before). On an older base the pack is tape recall 6.
+//
+// Tape recall 8: a set is removed only when no other file on the unit names its id either. A pack may hold tapes beside
+// the unit's eight places, as files of its own; version 7 took their sets for a deleted tape's ("the look", below).
 
 #include "build_r6e_card.h"
 
@@ -65,6 +68,31 @@ extern "C" int op1f_folders(const Op1fCard* card, unsigned folder, char* names, 
 extern "C" int op1f_list_in(const Op1fCard* card, unsigned folder, const char* sub, char* names, unsigned room) OP1F_NAMED("op1f_list_in")
     __attribute__((weak));
 extern "C" int op1f_remove_folder(const Op1fCard* card, unsigned folder, const char* sub) OP1F_NAMED("op1f_remove_folder") __attribute__((weak));
+
+// The look's calls on files that are not the pack's own (the base's file calls answer for a pack's own folders alone):
+// the firmware's, each as open-field's base meets it (module/build_r2_folders.cpp, module/build_b68_read_part.cpp). They
+// only list and read.
+#if !defined(OP1F_HOST)                                   // the part's PC test defines its own
+typedef void* (*DirOpenFn)(const char* path);             // 0 when the folder cannot be opened
+typedef const char* (*DirNextFn)(void* dir);              // an entry, its name at DIR_NAME_AT; 0 at the end
+typedef int (*DirCloseFn)(void* dir);
+typedef int (*IsFolderFn)(const char* path);              // not 0 for a path that opens as a folder
+typedef int (*FileSizeFn)(const char* path);              // -1 when there is no file
+typedef int (*FileOpenFn)(const char* path, const char* mode);   // a descriptor, negative on a failure
+typedef int (*FileSeekFn)(int descriptor, u32 low, u32 high, int from);   // from 0 the start: the new place's low word
+typedef int (*FileReadFn)(void* buffer, int size, int count, int descriptor);   // the count read
+typedef int (*FileCloseFn)(int descriptor);
+#define LOOK_DIR_OPEN ((DirOpenFn)0x8c051e28u)
+#define LOOK_DIR_NEXT ((DirNextFn)0x8c0a4bd0u)
+#define LOOK_DIR_CLOSE ((DirCloseFn)0x8c0a57d4u)
+#define LOOK_IS_FOLDER ((IsFolderFn)0x8c052054u)
+#define LOOK_FILE_SIZE ((FileSizeFn)0x8c051f9cu)
+#define LOOK_FILE_OPEN ((FileOpenFn)0x8fc8a9d8u)
+#define LOOK_FILE_SEEK ((FileSeekFn)0x8c0a3630u)
+#define LOOK_FILE_READ ((FileReadFn)0x8fc8a9a8u)
+#define LOOK_FILE_CLOSE ((FileCloseFn)0x8fc8a994u)
+#define LOOK_READ_MODE ((const char*)0x848daec0u)         // the firmware's own "rb", which its open compares the mode with
+#endif
 
 static const char LOG_FILE[] = "packs/tape_sounds.cpp";
 static const char KEPT[] = "tape_sounds";                 // the member of the tape's file (the keeps ask's key)
@@ -106,11 +134,22 @@ enum {
     JOURNAL_IDS = 11,           // journal_ids()
     USED_ROOM = 24,             // the ids in use: eight places and the journal's eleven
     PATH_MOST = 80,             // base 79: a name with a sub folder
-    PATH_ROOM = 96
+    PATH_ROOM = 96,
+    // The look (tape recall 8). ts.list in three parts: the names of the folder looked through, the folders still to
+    // look through, the piece of a file just read.
+    LOOK_NAMES = 16384,
+    LOOK_FOLDERS = 8192,
+    LOOK_PIECE = LIST_ROOM - LOOK_NAMES - LOOK_FOLDERS,
+    LOOK_OVER = 256,            // a piece begins this far before the last one's end: a value is whole in one of them
+    LOOK_PATH = 320,            // a path: a name on the disk has at most 255 characters
+    LOOK_A_FRAME = 8,           // names passed over a frame (a folder listed or a piece read ends the frame)
+    LOOK_LARGE = 1 << 20,       // a file not named .json is read up to this size
+    DIR_NAME_AT = 11
 };
+static_assert((int)LOOK_PIECE == 8192 && (int)LOOK_OVER > (int)TEXT_ROOM + 64, "the look's parts of ts.list");
 
 // The tidy's phases, and the parts of a set's removal.
-enum { TIDY_WAIT = 0, TIDY_READ = 1, TIDY_FOLDERS = 2, TIDY_FILES = 3, TIDY_REMOVE = 4, TIDY_DONE = 5 };
+enum { TIDY_WAIT = 0, TIDY_READ = 1, TIDY_FOLDERS = 2, TIDY_FILES = 3, TIDY_LOOK = 4, TIDY_REMOVE = 5, TIDY_DONE = 6 };
 enum { PART_MARK = 0, PART_LIST = 1, PART_NAMES = 2, PART_V1 = 3, PART_FOLDER = 4 };
 enum { HAS_FOLDER = 1, HAS_MARK = 2 };
 
@@ -159,6 +198,11 @@ static struct {
     u32 tidy_ids[TIDY_MOST], tidy_has[TIDY_MOST], tidy_v1[TIDY_MOST], tidy_n, tidy_over, tidy_left, said_left;
     u32 tidy_at, tidy_part, tidy_round, tidy_names, tidy_name_at;
     u32 tidy_removed, tidy_failed, tidy_mark, tidy_sets, tidy_files;   // this set's files removed, not removed, its marker; all
+    // The look (tape recall 8): the pass (0 the .json files, 1 the others); the folder's place among those to look
+    // through and where they end; names left of the folder's and where; the file being read (its size, 0 none) and the
+    // next piece's place; files read, sets kept for a file that names their tape; the path.
+    u32 look_pass, look_folder, look_folders, look_names, look_name_at, look_size, look_at, look_files, look_kept;
+    char look_path[LOOK_PATH];
 } ts;
 
 // ---------------------------------------------------------------- small helpers (no library)
@@ -1236,7 +1280,8 @@ static void retake_frame() {
 // the journal's own (journal_ids); the place loaded must read the pack's own tape; an id read from `next` on raises
 // `next` (and the guard) as tape_loaded() does. Phase 2 lists the sub folders t<N> and the files t<N>.set and version
 // 1's t<N>-sK/t<N>-dK (.json, .raw), N as put_number writes it: a set to remove is an id below `next` not in use, at
-// most 64 a start; any other name is left alone. Phase 3, a set at a time, each call through may_file(): the marker,
+// most 64 a start; any other name is left alone. Then, when there is a set to remove, the look (tape recall 8, below): a
+// set whose id a file on the unit names is kept. Phase 3, a set at a time, each call through may_file(): the marker,
 // then each file op1f_list_in lists in t<N>/, then version 1's files, then the folder (one holding entries afterwards
 // is listed and emptied once more, then left). A step begun, a tape load told or the disk mode sends the tidy back to
 // phase 1 (tidy_back), and so does an id of the journal phase 1 did not take; nothing of the journal changes but
@@ -1308,6 +1353,12 @@ static int same_text(const char* a, const char* b) {
     return *a == *b;
 }
 
+static u32 look_length(const char* text) {
+    u32 n = 0;
+    while (text[n]) ++n;
+    return n;
+}
+
 // The id N of a name that begins t<N>, N as put_number writes it (no leading zero, 1 to ID_MOST), what follows into
 // *rest; 0 for any other name.
 static u32 name_id(const char* p, const char** rest) {
@@ -1357,6 +1408,7 @@ static void tidy_begin() {
     ts.used_n = ts.tidy_n = ts.tidy_over = ts.tidy_left = 0;
     ts.tidy_at = ts.tidy_part = ts.tidy_round = ts.tidy_names = ts.tidy_name_at = 0;
     ts.tidy_removed = ts.tidy_failed = ts.tidy_mark = 0;
+    ts.look_files = ts.look_kept = 0;
 }
 
 // Phase 1: one place a frame.
@@ -1428,6 +1480,263 @@ static void tidy_read() {
     ts.tidy = TIDY_FOLDERS;
 }
 
+// The look (tape recall 8), between phases 2 and 3 and only when there is a set to remove. A tape finds its sounds by one
+// thing, the id in its document (the member tape_sounds). The unit's eight places are read in phase 1, but a pack may
+// hold more tapes, each one's document in a file of the pack's own, and nothing tells tape recall of them; a copy of a
+// tape made that way even has its original's id. So the files where a pack may keep a tape's document are read, and a
+// set whose id one of them names is kept. It is the files that count, not the pack that wrote them: a set is kept also
+// while that pack is off the unit or left out of a start.
+//
+// What is read: the files right in user/ (but tape01.json to tape08.json, the eight places' own: phase 1 read those that
+// hold a tape, and a deleted tape's is left behind with its id), and every file under user/pf/, where packs keep theirs
+// (but this pack's own folder), however deep. First those named .json, whatever their size, then the others up to 1 MB
+// but the recordings (sound_file: a folder of samples would hold the look up for minutes).
+// The text is looked through as it lies, not as JSON: the word tape_sounds, a colon, and a value in braces, also where
+// the document is a text inside another (its quotes behind a backslash). The look ends early once every set to remove
+// has been found to be in use. In doubt nothing is removed at this start (look_stop, a line): a folder not listed or with
+// more names than fit, a file not read, gone since its folder was listed or of another size than at its first piece, a
+// .json file with nothing in it (caught while it is written), a value of that name that is not one of ours.
+//
+// A frame lists one folder, or reads one piece of a file (8 KB), or passes over a few names. A tape load told, a step or
+// the disk mode sends the tidy back to phase 1, as in every phase: a pack that moves a tape's document does it around a
+// tape load.
+
+static const char LOOK_USER[] = "user";
+static const char LOOK_PACKS[] = "user/pf";
+static const char LOOK_OWN[] = "user/pf/tape sounds";     // the card's folder: user/pf/ and its place
+
+static void look_stop(const char* why) {
+    tidy_stop();
+    if (may_say()) op1f_log(2, LOG_FILE, 81, "tape sounds: tidy: %.120s: %s: no set removed at this start", ts.look_path, why);
+}
+
+static void look_begin() {
+    char* folders = ts.list + LOOK_NAMES;
+    ts.look_pass = ts.look_folder = ts.look_names = ts.look_size = 0;
+    u32 at = put_text(folders, 0, LOOK_USER);
+    folders[at++] = 0;
+    at = put_text(folders, at, LOOK_PACKS);
+    folders[at++] = 0;
+    ts.look_folders = at;
+    ts.tidy = TIDY_LOOK;
+}
+
+// 1 when `text`, of `length` characters, ends with `end`.
+static int ends_with(const char* text, u32 length, const char* end) {
+    u32 n = 0;
+    while (end[n]) ++n;
+    return length >= n && same_text(text + length - n, end);
+}
+
+// 1 for the document of one of the unit's eight places, tape01.json to tape08.json.
+static int place_file(const char* name) {
+    return same(name, 5, "tape0") && name[5] >= '1' && name[5] <= '8' && same_text(name + 6, ".json");
+}
+
+// 1 for a recording by its name, in small letters or capitals: never a tape's document.
+static int sound_file(const char* name, u32 length) {
+    static const char ENDS[][6] = { ".wav", ".aif", ".aiff", ".raw", ".sf2" };
+    for (u32 k = 0; k < sizeof ENDS / sizeof ENDS[0]; ++k) {
+        u32 n = 0, i = 0;
+        while (ENDS[k][n]) ++n;
+        if (length < n) continue;
+        while (i < n && (name[length - n + i] | 0x20) == (ENDS[k][i] | 0x20)) ++i;
+        if (i == n) return 1;
+    }
+    return 0;
+}
+
+// A file names tape `id`: its set, if among those to remove, is kept.
+static void look_found(u32 id) {
+    for (u32 k = 0; k < ts.tidy_n; ++k) {
+        if (ts.tidy_ids[k] != id) continue;
+        --ts.tidy_n;
+        ts.tidy_ids[k] = ts.tidy_ids[ts.tidy_n];
+        ts.tidy_has[k] = ts.tidy_has[ts.tidy_n];
+        ts.tidy_v1[k] = ts.tidy_v1[ts.tidy_n];
+        ++ts.look_kept;
+        return;
+    }
+}
+
+// 1 for a character that is only the writing of a text inside another: a backslash, or the letter behind one that
+// stands for a line's end or a tab.
+static int written_so(const char* b, u32 p) {
+    return b[p] == '\\' || (p && b[p - 1] == '\\' && (b[p] == 'n' || b[p] == 'r' || b[p] == 't'));
+}
+
+// The ids n bytes of a file name (`last`: its end; otherwise a word in the last LOOK_OVER bytes is the next piece's):
+// 0 when one of them is not a value of ours.
+static int look_piece(const char* b, u32 n, u32 last) {
+    for (u32 i = 0; i + sizeof KEPT - 1u <= n; ++i) {
+        u32 k = 0;
+        while (KEPT[k] && b[i + k] == KEPT[k]) ++k;
+        if (KEPT[k]) continue;
+        if (!last && i >= n - (u32)LOOK_OVER) return 1;
+        u32 p = i + k, seen = 0;
+        for (; p < n; ++p) {                              // the key's end, then a colon, then the value's brace
+            char c = b[p];
+            if (written_so(b, p)) continue;
+            if (c == ':' && !seen) seen = 1;
+            else if (c != ' ' && c != '\t' && c != '\r' && c != '\n' && (c != '"' || seen)) break;
+        }
+        if (p >= n) return 0;                             // the text ends in it: a document cut short
+        if (!seen || b[p] != '{') continue;               // the word alone: not a tape's value
+        char text[TEXT_ROOM];
+        u32 at = 0;
+        for (; p < n && at < (u32)TEXT_ROOM - 1u; ++p) {
+            if (written_so(b, p)) continue;
+            text[at++] = b[p];
+            if (b[p] == '}') break;
+        }
+        text[at] = 0;
+        u32 id = read_id(text);
+        if (!id) return 0;
+        look_found(id);
+    }
+    return 1;
+}
+
+// The folder at look_folder listed: its names into ts.list.
+static void look_list() {
+    const char* folder = ts.list + LOOK_NAMES + ts.look_folder;
+    ts.look_path[put_text(ts.look_path, 0, folder)] = 0;
+    void* dir = LOOK_DIR_OPEN(folder);
+    if (!dir) {
+        look_stop("not listed");
+        return;
+    }
+    u32 at = 0, names = 0, whole = 1;
+    for (;;) {
+        const char* entry = LOOK_DIR_NEXT(dir);
+        if (!entry) break;
+        const char* name = entry + DIR_NAME_AT;
+        if (name[0] == '.' && (name[1] == 0 || (name[1] == '.' && name[2] == 0))) continue;
+        u32 n = 0;
+        while (name[n]) ++n;
+        if (sound_file(name, n)) continue;
+        if (at + n + 1u > (u32)LOOK_NAMES) {
+            whole = 0;
+            break;
+        }
+        for (u32 k = 0; k <= n; ++k) ts.list[at + k] = name[k];
+        at += n + 1u;
+        ++names;
+    }
+    LOOK_DIR_CLOSE(dir);
+    if (!whole) {
+        look_stop("more names than fit");
+        return;
+    }
+    ts.look_names = names;
+    ts.look_name_at = 0;
+}
+
+// A piece of the file at look_path read and looked through: 1 when the file is done, 0 when not (or the look stopped).
+static int look_read() {
+    char* piece = ts.list + LOOK_NAMES + LOOK_FOLDERS;
+    u32 left = ts.look_size - ts.look_at;
+    u32 want = left < (u32)LOOK_PIECE ? left : (u32)LOOK_PIECE;
+    int got = -1;
+    if (ts.look_at && LOOK_FILE_SIZE(ts.look_path) != (int)ts.look_size) {
+        look_stop("changed while it was read");
+        return 0;
+    }
+    int descriptor = LOOK_FILE_OPEN(ts.look_path, LOOK_READ_MODE);
+    if (descriptor >= 0) {
+        if (!ts.look_at || LOOK_FILE_SEEK(descriptor, ts.look_at, 0, 0) == (int)ts.look_at) got = LOOK_FILE_READ(piece, 1, (int)want, descriptor);
+        LOOK_FILE_CLOSE(descriptor);
+    }
+    if (got != (int)want) {
+        look_stop("not read");
+        return 0;
+    }
+    if (!look_piece(piece, want, want == left ? 1u : 0u)) {
+        look_stop("a tape's value tape recall does not write");
+        return 0;
+    }
+    if (want == left) {
+        ts.look_size = 0;
+        ++ts.look_files;
+        return 1;
+    }
+    ts.look_at += want - (u32)LOOK_OVER;
+    return 0;
+}
+
+static void tidy_look() {
+    char* folders = ts.list + LOOK_NAMES;
+    for (u32 turn = 0; turn < (u32)LOOK_A_FRAME; ++turn) {
+        if (!ts.tidy_n) {                                 // every set to remove is in use
+            ts.tidy = TIDY_REMOVE;
+            return;
+        }
+        if (!ts.look_names) {
+            if (ts.look_folder < ts.look_folders) {
+                look_list();                              // alone in its frame; its names from the next on
+                if (ts.tidy == (u32)TIDY_LOOK && !ts.look_names) ts.look_folder += look_length(folders + ts.look_folder) + 1u;
+                return;
+            }
+            if (ts.look_pass) {                           // everything read: no file names what is left
+                ts.tidy = TIDY_REMOVE;
+                return;
+            }
+            ts.look_pass = 1;
+            ts.look_folder = 0;
+            continue;
+        }
+        const char* folder = folders + ts.look_folder;
+        const char* name = ts.list + ts.look_name_at;
+        u32 length = look_length(name), done = 1;
+        if (!ts.look_size) {
+            u32 at = put_text(ts.look_path, 0, folder);
+            if (at + length + 2u > (u32)LOOK_PATH) {
+                look_stop("a name too long");
+                return;
+            }
+            ts.look_path[at++] = '/';
+            at = put_text(ts.look_path, at, name);
+            ts.look_path[at] = 0;
+            u32 top = same_text(folder, LOOK_USER) ? 1u : 0u;
+            if (LOOK_IS_FOLDER(ts.look_path)) {           // looked through later, but user/'s other folders and the pack's own
+                if (!ts.look_pass && !top && !same_text(ts.look_path, LOOK_OWN)) {
+                    if (ts.look_folders + at + 1u > (u32)LOOK_FOLDERS) {
+                        look_stop("more folders than fit");
+                        return;
+                    }
+                    ts.look_folders = put_text(folders, ts.look_folders, ts.look_path);
+                    folders[ts.look_folders++] = 0;
+                }
+            } else {
+                u32 json = ends_with(name, length, ".json") ? 1u : 0u;
+                if (json != ts.look_pass && !(top && place_file(name))) {
+                    int size = LOOK_FILE_SIZE(ts.look_path);
+                    if (size < 0) {
+                        look_stop("gone since its folder was listed");
+                        return;
+                    }
+                    if (!size && json) {
+                        look_stop("nothing in it");
+                        return;
+                    }
+                    if (size && (json || size <= (int)LOOK_LARGE)) {
+                        ts.look_size = (u32)size;
+                        ts.look_at = 0;
+                    }
+                }
+            }
+        }
+        u32 read = ts.look_size;
+        if (read) done = look_read() ? 1u : 0u;
+        if (ts.tidy != (u32)TIDY_LOOK) return;            // stopped
+        if (done) {
+            ts.look_name_at += length + 1u;
+            if (!--ts.look_names) ts.look_folder += look_length(folder) + 1u;
+        }
+        if (read) return;                                 // one piece a frame
+    }
+}
+
 // Phase 2: the sub folders t<N>.
 static void tidy_folders() {
     int n = op1f_folders(&op1f_card_tape_recall, (unsigned)FOLDER, ts.list, (unsigned)LIST_ROOM);
@@ -1475,7 +1784,8 @@ static void tidy_files() {
             op1f_log(3, LOG_FILE, 77, "tape sounds: tidy: %u names left alone (not a set's, or an id from %u on); %u names of sets past the first %u, left for a later start",
                      ts.tidy_left, ts.next, ts.tidy_over, (u32)TIDY_MOST);
     }
-    ts.tidy = TIDY_REMOVE;
+    if (ts.tidy_n) look_begin();
+    else ts.tidy = TIDY_REMOVE;                           // nothing to remove: the end's line
 }
 
 // t<N> into out.
@@ -1506,7 +1816,8 @@ static void tidy_remove() {
         if (ts.tidy_at >= ts.tidy_n) {
             tidy_stop();
             if (may_say())
-                op1f_log(3, LOG_FILE, 79, "tape sounds: tidy: %u places read, %u ids in use, %u sets removed (%u files)", (u32)PLACES, ts.used_n, ts.tidy_sets, ts.tidy_files);
+                op1f_log(3, LOG_FILE, 79, "tape sounds: tidy: %u places read, %u ids in use, %u sets removed (%u files), %u kept (a file names their tape; %u files read)", (u32)PLACES,
+                         ts.used_n, ts.tidy_sets, ts.tidy_files, ts.look_kept, ts.look_files);
             return;
         }
         u32 c = ts.tidy_at, id = ts.tidy_ids[c];
@@ -1630,6 +1941,7 @@ static void tidy_frame() {
     }
     if (ts.tidy == (u32)TIDY_FOLDERS) tidy_folders();
     else if (ts.tidy == (u32)TIDY_FILES) tidy_files();
+    else if (ts.tidy == (u32)TIDY_LOOK) tidy_look();
     else tidy_remove();
 }
 
