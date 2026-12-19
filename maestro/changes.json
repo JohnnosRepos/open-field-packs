@@ -1,6 +1,14 @@
 {
   "changes": [
     {
+      "version": 22,
+      "date": "2026-12-19",
+      "items": [
+        "A new set, PO-20 ARCADE: the chords of the PO-20 arcade, one on each left key. In the set browser, tick ELECTRO and it's the last one listed. The top row calls it PO-20. The PO's other four chords are four of these over another bass note: shift + blue gets you there.",
+        "Version 21 doesn't know the new set: go back to it with PO-20 loaded, or a save you reached by turning ochre past PO-20, and maestro starts afresh on C major and the first set. Chords you haven't saved are lost. Your saves stay as they are."
+      ]
+    },
+    {
       "version": 21,
       "date": "2026-12-15",
       "items": [

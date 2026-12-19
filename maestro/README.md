@@ -79,6 +79,7 @@ A quick press of the ochre knob opens it over the page. The keys keep playing.
 - Left: MINE, the eight families and sixteen moods. Blue turns, a blue press ticks or unticks (a small red square).
 - Right: the sets that match, your saves first. A red dot marks the loaded one. Ochre turns, an ochre press loads it and closes.
 - Ticked families and MINE add up. Ticked moods narrow it down, and only the library's sets have moods. Nothing ticked lists everything.
+- PO-20 ARCADE, the PO-20 arcade's chords, is at the end of the library: tick ELECTRO and it's the last one listed (see Version 22).
 - **Delete one of your saves**: put the right cursor on it and press red. DELETE ? blinks at the end of its row. Press red again within 3 seconds and the file is gone from the `maestro` folder. Any other knob cancels it. The library's sets can't be deleted. Delete the set that's loaded and the next one in the list loads.
 - A grey press closes it. Red no longer does. It closes when the unit goes to its disk mode, and doesn't open there.
 
@@ -120,6 +121,22 @@ open-field 0.14 or later. From 0.19 melody mode redraws only what moved and runs
 A sound for each part needs open-field 0.40 or later. On an older release the rows offer CURRENT only, and every part plays on the sound you're on, as in version 11.
 
 The quick first opening needs open-field 0.43 or later, which finds the parts of a pack's picture at once.
+
+## Version 22
+
+New in 22: **PO-20 ARCADE**, a set with the chords of the PO-20 arcade, the pocket operator. In the set browser, tick ELECTRO and it's the last one listed. Turning ochre, it's the last set before your saves. The top row calls it PO-20.
+
+The PO-20 has sixteen chords and maestro twelve left keys. It works out, because four of the sixteen are another one over a different bass note. From left to right, by the PO's own numbers:
+
+- White keys: 1 Dm, 2 Em, 5 F, 6 G, 9 Am, 10 C/A (which is Am7) and 15 C.
+- Black keys: 3 Esus, 4 E, 13 A, 14 B/A (a B7 with the A at the bottom) and 16 D.
+- The other four, with shift + blue until the top row shows the inversion: 7 C/G is C on INV2, 8 E/G# is E on INV1, 11 Dm/A is Dm on INV2 and 12 D/A is D on INV2.
+
+Those are the chords in C MAJ. Turn the key and the whole set moves with it.
+
+Version 22 has run in atticusmas's emulator, op1emu, not on a unit, with open-field 0.54: the set loaded from the browser, each of its twelve keys played and its notes checked, undo and redo, and a restart with the set still there. No faults in the log.
+
+The way back: version 21 is [`maestro.pack` at commit `48afb1b`](https://github.com/LaP0573/open-field-packs/raw/48afb1b1e490d6cd734c33433badbb17d01f9f0f/maestro.pack). It doesn't know the new set: with PO-20 loaded, or a save you reached by turning ochre past PO-20, it starts afresh on C major and the first set, and chords you haven't saved are lost. Your saves stay as they are.
 
 ## Version 21
 

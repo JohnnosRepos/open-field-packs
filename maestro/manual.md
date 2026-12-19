@@ -114,10 +114,21 @@ A quick press of `ochre` opens it over the page. The keys keep playing.
 - Left: **MINE**, the eight families and sixteen moods. A ticked one shows a small red square.
 - Right: the sets that match, your saves first. A red dot marks the loaded one.
 - Ticked families and **MINE** add up. Ticked moods narrow it down, and only the library's sets have moods. Nothing ticked lists everything.
+- **PO-20 ARCADE**, below, is at the end of the library: tick **ELECTRO** and it's the last one listed. Turning `ochre`, it's the last set before your saves.
 - To delete one of your saves, put the right cursor on it and press `orange`: **DELETE ?** blinks at the end of its row. Press `orange` again within 3 seconds and the file is gone from the **maestro** folder. Any other knob cancels it. The library's sets can't be deleted. Delete the set that's loaded and the next one in the list loads.
 - `grey` closes it; `orange` doesn't. It closes when the unit goes to its disk mode, and doesn't open there.
 
 ![The set browser: MINE and the families on the left, POP 1 to POP 9 on the right, the red dot on POP 1](manual/browser.png)
+
+## The PO-20 set
+
+The PO-20 has sixteen chords and maestro twelve left keys. It works out, because four of the sixteen are another one over a different bass note. From left to right, by the PO's own numbers:
+
+- White keys: 1 Dm, 2 Em, 5 F, 6 G, 9 Am, 10 C/A (which is Am7) and 15 C.
+- Black keys: 3 Esus, 4 E, 13 A, 14 B/A (a B7 with the A at the bottom) and 16 D.
+- The other four, with `shift` + `blue` until the top row shows the inversion: 7 C/G is C on INV2, 8 E/G# is E on INV1, 11 Dm/A is Dm on INV2 and 12 D/A is D on INV2.
+
+Those are the chords in C MAJ. Turn the key and the whole set moves with it.
 
 ## A setting: LIGHT VISUALS
 
