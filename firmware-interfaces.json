@@ -139,6 +139,12 @@
    "what": "A number for when the file was last written; 0 when there is no such file. Our code only compares two such numbers: of two files, the one written later never has the smaller number. What the number counts in has not been established.",
    "thread": "Not the audio thread."
   },
+  "0x8fcbefb4": {
+   "name": "file_remove",
+   "group": "files",
+   "what": "Removes the file at a path. Gives back 0 when the file is gone.",
+   "thread": "Ours: the thread that saves a tape."
+  },
   "0x8c051e28": {
    "name": "dir_open",
    "group": "files",

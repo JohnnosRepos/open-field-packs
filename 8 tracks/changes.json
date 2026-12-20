@@ -1,6 +1,15 @@
 {
   "changes": [
     {
+      "version": 24,
+      "date": "2026-12-20",
+      "items": [
+        "A full disk no longer empties a tape: a save that didn't go through whole never replaces the last good one.",
+        "With open-field 0.55 a red notice says DISK FULL: TAPE NOT SAVED. Delete a sound on the unit with that tape still loaded and it's saved by itself. Don't use disk mode.",
+        "With the new pack scratch tape, undo on tracks 5 to 8 still works after you switch to the scratch and back. This needs open-field 0.55."
+      ]
+    },
+    {
       "version": 22,
       "date": "2026-12-17",
       "items": [

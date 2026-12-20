@@ -26,6 +26,19 @@
 // save_mod_part_frame and save_mod_part_changed below; its logic is save mod 4's, cleaned on 2026-12-06 to the owner's
 // picks: a tape with no value keeps what plays, a value it cannot read leaves the tape alone, and when another pack
 // keeps the key save_mod this part does nothing. The member's form is save mod 4's, unchanged.
+//
+// Tape recall 9 (base 83): a tape that stands beside another one (tape_recall_aside) is no tape to this part: its value
+// is not read and nothing is kept with it. What plays stays the owner's, the last ordinary tape's (its id from
+// tape_sounds.cpp). Back at the owner nothing is put on: what plays is kept with it as any change is.
+// What is changed beside the owner cannot go into its file, which is not open: it goes into the pack's hidden folder as
+// t<N>/master.json, in the member's form. One rule holds for that file: while it is there it is at least as new as the
+// value in the tape's own file. So when the owner is loaded, what the file holds goes into the tape's value first; every
+// later change goes into the file before the value; and it is removed only when a load of the tape finds the same in the
+// tape's file as it holds, which is then on the disk (OP1F_KEPT_SAVED tells of the document in memory alone).
+// What plays is not the owner's after a start on a tape aside (the unit sets its tape speed anew), nor when the word
+// comes so late that the tape was taken for an ordinary one (its own value was put on): the owner's settings are then put
+// on as a load of it would, from its master.json, else from its own file (op1f_tape_place); what was changed since that
+// late tape's load stays and is the owner's. Neither to be had: nothing is stored for the owner until it is loaded.
 
 // The pack `save mod`, version 4, for OS 1.7.3+0 of the OP-1 Field: the mixer's pages 2, 3 and 4, the master effect
 // (its type, whether it is on, and a pack's effect riding it), the mixer's two memories M1 and M2, and the tape's speed,
@@ -105,6 +118,18 @@ typedef unsigned short u16;
 typedef unsigned char u8;
 
 extern "C" const Op1fCard op1f_card_tape_recall OP1F_NAMED("op1f_card_tape_recall");
+extern "C" unsigned tape_recall_aside(void) OP1F_NAMED("tape_recall_aside");             // tape_recall.cpp: this frame's answer
+extern "C" unsigned tape_recall_asides(void) OP1F_NAMED("tape_recall_asides");           // 1 on a base that knows of them
+extern "C" unsigned tape_sounds_part_tape(void) OP1F_NAMED("tape_sounds_part_tape");     // tape_sounds.cpp
+extern "C" unsigned tape_sounds_part_read(unsigned* id) OP1F_NAMED("tape_sounds_part_read");
+extern "C" unsigned tape_sounds_part_folder(char* out, unsigned id) OP1F_NAMED("tape_sounds_part_folder");
+extern "C" int tape_sounds_part_at(unsigned place, unsigned* id) OP1F_NAMED("tape_sounds_part_at");
+extern "C" int op1f_tape_place(const Op1fCard* card, unsigned place, const char* key, Op1fTapePlace* out, char* text, unsigned room)
+    OP1F_NAMED("op1f_tape_place") __attribute__((weak));  // base 79: called on base 83 alone
+
+// TRIES: frames a file call that fails is asked again while a load waits; STORE_EVERY: frames between two writes of
+// master.json, and between two asks to remove it.
+enum { ASIDE_WAIT = 2, FOLDER = 0, NAME_OF_FILE = 32, TRIES = 40, STORE_EVERY = 20, PLACES = 8 };
 
 enum { FRAME_LEVEL_4 = 40, EQ_COUNT = 3, FX_COUNT = 8, MASTER_COUNT = 4, VALUES = EQ_COUNT + FX_COUNT + MASTER_COUNT };
 enum { KEPT_VERSION = 3, KEPT_ROOM = 640, LINES_MOST = 24, EFFECTS = 11, NAME_MOST = 15, NAME_ROOM = 16 };
@@ -184,6 +209,7 @@ struct Kept {
 
 // Written by save_mod_part_changed (the display thread, outside the frame function), taken by the frame function.
 static volatile u32 told;
+static volatile u32 told_made;                            // the later tape load told was of a tape just made
 
 static struct {
     u32 off;                                              // the base keeps no save_mod for this pack: nothing until the next start
@@ -192,6 +218,14 @@ static struct {
     u32 held;                                             // what the base holds for the tape is `last`
     u32 lines;
     u32 said_saved;                                       // the line of a tape written said (once a start)
+    u32 away, owner;                                      // a tape aside is loaded, or was last; the tape whose settings play
+    u32 known;                                            // `tape`, `held`, `last` and `file` are the owner's
+    u32 file;                                             // the owner's master.json is there
+    u32 let_go, let_wait;                                 // the tape whose master.json is to be removed, asked until it is
+    u32 wait, tries;                                      // frames until the next write of master.json; calls that failed
+    u32 place, found, gave_up;                            // owner_fetch: the place looked at (+ 1), the owner's, not to be had
+    u32 merge, said_beside;                               // what was changed since `came` is the owner's
+    Kept came;                                            // what played when the last load was taken
     u32 retype;                                           // frames left for the base to end a ride, `pending` to write after
     int retype_type;                                      // the type that was on when that ride's end began
     u32 reride;                                           // 1: the effect `reride_id` was picked, its eight values of
@@ -217,6 +251,7 @@ extern "C" void save_mod_part_changed(unsigned where, unsigned which, unsigned h
 extern "C" void save_mod_part_changed(unsigned where, unsigned which, unsigned how) {
     if (where != (unsigned)OP1F_KEEP_TAPE || which != 0 || how > 31u) return;
     told |= 1u << how;
+    if (how == (unsigned)OP1F_KEPT_LOADED || how == (unsigned)OP1F_KEPT_MADE) told_made = how == (unsigned)OP1F_KEPT_MADE ? 1u : 0u;
 }
 
 // ---------------------------------------------------------------- names
@@ -770,6 +805,107 @@ static void text_kept(const Kept* k) {
     t[at] = 0;
 }
 
+// ---------------------------------------------------------------- beside a tape aside (tape recall 9, base 83)
+
+// t<id>/master.json.
+static void master_name(char* out, u32 id) {
+    out[put_text(out, tape_sounds_part_folder(out, id), "master.json")] = 0;
+}
+
+// `now` into the owner's master.json: 1 when it landed.
+static int master_write(const Kept* now) {
+    char name[NAME_OF_FILE];
+    master_name(name, s.owner);
+    text_kept(now);
+    u32 n = 0;
+    while (s.text[n]) ++n;
+    if (op1f_write(&op1f_card_tape_recall, (unsigned)FOLDER, name, s.text, n) != (int)n) return 0;
+    if (s.let_go == s.owner) s.let_go = 0;                // a newer file than the one to remove
+    s.file = 1;
+    s.tries = 0;
+    if (!s.said_beside) {
+        s.said_beside = 1;
+        say(3, 8, "save_mod: tape %d's settings kept in its master.json (said once a start)", (int)s.owner);
+    }
+    return 1;
+}
+
+// Tape id's master.json, its text in s.text: 1 in order (k, have), 0 none there, -1 not read, -2 not in order.
+static int master_read(u32 id, Kept* k, u32* have) {
+    char name[NAME_OF_FILE];
+    master_name(name, id);
+    int got = op1f_read(&op1f_card_tape_recall, (unsigned)FOLDER, name, s.text, (unsigned)KEPT_ROOM - 1u);
+    if (got == OP1F_NO_FILE) return 0;
+    if (got < 0) return got == OP1F_TOO_LARGE ? -2 : -1;
+    s.text[got] = 0;
+    return read_kept(s.text, k, have) ? 1 : -2;
+}
+
+// The file to remove, asked until it is gone.
+static void let_go_frame() {
+    if (s.let_wait) {
+        --s.let_wait;
+        return;
+    }
+    char name[NAME_OF_FILE];
+    master_name(name, s.let_go);
+    int answer = op1f_remove(&op1f_card_tape_recall, (unsigned)FOLDER, name);
+    if (answer == 0 || answer == OP1F_NO_FILE) {
+        if (s.let_go == s.owner) s.file = 0;
+        s.let_go = 0;
+    } else {
+        s.let_wait = (u32)STORE_EVERY;
+    }
+}
+
+// Another tape than the owner loaded, from one aside or while the owner has a master.json: what plays, where the owner's
+// value or file does not hold it, goes into the file first. 1 when done; 0 to ask again, the load waiting.
+static int owner_store() {
+    if (!s.known || !s.owner || !s.tape || s.reride || !(s.away || s.file)) return 1;
+    Kept now;
+    read_unit(&now);
+    if (s.retype) as_ended(&now);
+    if (s.held && same(&now, &s.last)) return 1;
+    if (!master_write(&now)) {
+        if (++s.tries < (u32)TRIES) return 0;
+        say(2, 9, "save_mod: tape %d's master.json not written: its last change is lost", (int)s.owner);
+    }
+    copy(&s.last, &now);
+    s.held = 1;
+    return 1;
+}
+
+// The tape loaded, `id`: its master.json, when there is one, is the newer. The same in the tape's value, read from its
+// file at this load: the file goes. Else its text goes into the value, as if the tape's file had held it. 1 when done; 0
+// to ask again at the next frame. A tape whose value cannot be read is left alone.
+static int master_back(u32 id) {
+    s.file = 0;
+    if (s.let_go == id) {                                 // known to be no newer: only still to be removed
+        s.file = 1;
+        return 1;
+    }
+    Kept f, k;
+    u32 have_f = 0, have = 0;
+    int got = op1f_value_get(&op1f_card_tape_recall, OP1F_KEEP_TAPE, 0, KEPT, s.text, sizeof s.text);
+    if (got == OP1F_NOT_NOW) return 0;
+    if (got != OP1F_NO_FILE && (got < 0 || !read_kept(s.text, &f, &have_f))) return 1;
+    int there = master_read(id, &k, &have);
+    if (there == 0) return 1;
+    if (there == -2 || (there == 1 && (have_f & HAVE_ACTIVE) && same(&f, &k))) {
+        s.file = 1;
+        if (!s.let_go) s.let_go = id;                     // one at a time; a file left there is no older than the value
+        return 1;
+    }
+    if (there == 1 && op1f_value_set(&op1f_card_tape_recall, OP1F_KEEP_TAPE, 0, KEPT, s.text) == 0) {
+        s.file = 1;
+        return 1;
+    }
+    if (++s.tries < (u32)TRIES) return 0;
+    s.file = 1;                                           // the next change goes into it, so that it is never the older one
+    say(2, 10, "save_mod: tape %d's master.json not taken", (int)id);
+    return 1;
+}
+
 // ---------------------------------------------------------------- the tape
 
 // A tape load told: its value read and put on. A tape with none keeps what plays; a value it cannot read leaves that
@@ -782,11 +918,33 @@ static void text_kept(const Kept* k) {
 // that wait, and the tape keeps nothing meanwhile. A pack's effect that cannot be put on leaves the master effect, its
 // values and its switch as they are (or as a ride's end under way leaves them), and the tape's value unset until a
 // value changes.
+static void take(Kept* kept, u32 have);
 static void tape_loaded() {
+    unsigned id = 0;
+    u32 back = 0;
+    if (tape_recall_asides()) {
+        if (!tape_sounds_part_read(&id)) return;
+        if (told_made) id = 0;                            // a copy holds its original's id still
+        back = s.away && s.known && id && id == s.owner ? 1u : 0u;
+        if (!back && !owner_store()) return;
+        if (!id) s.file = 0;
+        else if (!master_back(id)) return;
+        s.tries = 0;
+    }
+    s.reride = 0;                                         // the tape before's effect values are not put over this load
+    if (back) {                                           // what plays is its own: tape_keep keeps what was changed
+        s.away = 0;
+        s.load_waits = 0;
+        return;
+    }
     int got = op1f_value_get(&op1f_card_tape_recall, OP1F_KEEP_TAPE, 0, KEPT, s.text, sizeof s.text);
     if (got == OP1F_NOT_NOW) return;                      // asked again at the next frame, nothing said
     s.load_waits = 0;
+    s.away = 0;
+    s.known = 1;
+    s.owner = id;
     s.held = 0;
+    read_unit(&s.came);
     if (got == OP1F_BAD_NAME) {                           // the key left aside at the start: another pack keeps it
         s.off = 1;
         s.tape = 0;
@@ -804,6 +962,12 @@ static void tape_loaded() {
         say(2, 3, "save_mod: the tape's value is not of form 1, 2 or 3 (%d): the tape and the unit left as they are until the next tape", got);
         return;
     }
+    take(&k, have);
+}
+
+// A value put on the unit, as tape_loaded says.
+static void take(Kept* kept, u32 have) {
+    Kept& k = *kept;
     s.tape = 1;
     u32 ending = s.retype;                                // a ride's end under way for the tape before: what plays is what
     s.retype = 0;                                         // it leaves, and this tape is put on over that
@@ -845,6 +1009,7 @@ static void tape_loaded() {
         }
     }
     s.held = 1;
+    copy(&s.came, &s.last);
     say(3, 2, "save_mod: the tape's values taken, tape speed %d", k.speed);
 }
 
@@ -853,6 +1018,15 @@ static void tape_keep() {
     Kept now;
     read_unit(&now);
     if (s.held && same(&now, &s.last)) return;
+    if (s.file) {                                         // the file first: it is never older than the tape's own
+        if (s.wait) return;
+        s.wait = (u32)STORE_EVERY;
+        if (!master_write(&now)) {
+            if (++s.tries < 3u) return;
+            s.let_go = s.owner;                           // not to be written: the value alone, and the file goes
+            s.let_wait = s.file = 0;
+        }
+    }
     text_kept(&now);
     int answer = op1f_value_set(&op1f_card_tape_recall, OP1F_KEEP_TAPE, 0, KEPT, s.text);
     if (answer == OP1F_NOT_NOW) return;                   // set at the next frame, nothing said
@@ -865,16 +1039,127 @@ static void tape_keep() {
     s.held = 1;
 }
 
+static int same_memory(const Memory* x, const Memory* y) {
+    if (x->has != y->has || x->subscreen != y->subscreen) return 0;
+    for (int k = 0; k < (int)MEMORY_VALUES; ++k)
+        if (x->params[k] != y->params[k]) return 0;
+    return 1;
+}
+
+// What was changed since the load `came` was read at goes over the owner's values: 1 when anything was.
+static int changed_since(Kept* k) {
+    Kept now;
+    read_unit(&now);
+    u32 any = 0, effect = now.effect != s.came.effect || now.active != s.came.active || !same_name(now.rack, s.came.rack) ? 1u : 0u;
+    for (int i = 0; i < FX_COUNT; ++i)
+        if (now.v[EQ_COUNT + i] != s.came.v[EQ_COUNT + i]) effect = 1;
+    for (int i = 0; i < EQ_COUNT + FX_COUNT + MASTER_COUNT; ++i) {
+        if (i >= EQ_COUNT && i < EQ_COUNT + FX_COUNT ? !effect : now.v[i] == s.came.v[i]) continue;
+        k->v[i] = now.v[i];
+        any = 1;
+    }
+    if (effect) {                                         // the effect with its values and its switch, as one
+        k->effect = now.effect;
+        k->active = now.active;
+        copy_name(k->rack, now.rack);
+    }
+    if (now.speed != s.came.speed) {
+        k->speed = now.speed;
+        any = 1;
+    }
+    for (int i = 0; i < (int)MEMORIES; ++i)
+        if (!same_memory(&now.m[i], &s.came.m[i])) {
+            copy_memory(&k->m[i], &now.m[i]);
+            any = 1;
+        }
+    return (int)any;
+}
+
+// What plays is not the owner's (the top of this file): its settings looked for, a step a frame, and put on: its
+// master.json, else its value in the file of its place, found by its id. Not to be had: nothing is stored for it until it
+// is loaded.
+static void owner_fetch() {
+    if (!s.owner || s.gave_up) return;
+    Kept k;
+    u32 have = 0;
+    int there = 0, answer = -1;
+    if (!s.place) {
+        there = s.let_go == s.owner ? 0 : master_read(s.owner, &k, &have);
+        if (there == -1 && ++s.tries < (u32)TRIES) return;
+        s.tries = 0;
+        s.place = 1;
+        if (there == 0 || there == -2) return;
+        s.file = 1;
+    } else {
+        unsigned id = 0;
+        if (!s.found) {                                   // a place a frame, then its value
+            if (!tape_sounds_part_at(s.place - 1u, &id)) return;
+            s.found = id == s.owner ? 1u : 0u;
+            if (s.found || ++s.place <= (u32)PLACES) return;
+        } else {
+            answer = op1f_tape_place(&op1f_card_tape_recall, s.place - 1u, KEPT, 0, s.text, sizeof s.text);
+            if (answer == OP1F_NOT_NOW) return;
+            there = answer > 0 && read_kept(s.text, &k, &have) ? 1 : 0;
+        }
+        s.file = 0;
+    }
+    if (there != 1) {                                     // a master.json that is there and not read is the newer: never written over
+        s.gave_up = 1;
+        say(2, 11, "save_mod: a start beside tape %d, its settings not to be read (%d): nothing stored for it until it is loaded", (int)s.owner, answer);
+        return;
+    }
+    int changed = s.merge ? changed_since(&k) : 0;
+    s.known = 1;
+    s.merge = 0;
+    take(&k, have);
+    if (changed) s.held = 0;                              // to be stored
+}
+
+// A tape aside is loaded: what is under way on the master goes to its end; then the owner's settings are looked for when
+// what plays is not its own, and what is changed is kept for it.
+static void aside_frame(u32 loads) {
+    u32 first = !s.away, owner = first ? s.owner : tape_sounds_part_tape();   // tape_sounds.cpp takes the load after this part
+    if (first) {
+        s.away = 1;
+        s.merge = !loads && !s.load_waits ? 1u : 0u;      // said later than its load
+    }
+    s.load_waits = 0;
+    if (first || owner != s.owner) s.place = s.found = s.gave_up = s.tries = 0;
+    if (owner != s.owner) s.known = 0;
+    s.owner = owner;
+    if (s.retype) retype_frame();
+    else if (s.reride) reride_frame();
+    else if (first) return;
+    else if (!s.known) owner_fetch();
+    else if (s.owner && s.tape && !s.wait) {
+        Kept now;
+        read_unit(&now);
+        if (s.held && same(&now, &s.last)) return;
+        s.wait = (u32)STORE_EVERY;
+        if (!master_write(&now)) return;
+        copy(&s.last, &now);
+        s.held = 1;
+    }
+}
+
 extern "C" void save_mod_part_frame(const Op1fFrame* now) OP1F_NAMED("save_mod_part_frame");
 extern "C" void save_mod_part_frame(const Op1fFrame* now) {
     if (now->bytes < (u32)FRAME_LEVEL_4) return;
-    u32 bits = told;
-    told = 0;
+    u32 aside = tape_recall_aside();
+    u32 bits = aside == (u32)ASIDE_WAIT ? 0u : told;
+    if (aside != (u32)ASIDE_WAIT) told = 0;               // a load whose tape is not known yet waits
     if (s.off) return;                                    // another pack keeps save_mod: nothing read, written or said
-    if (bits & ((1u << OP1F_KEPT_LOADED) | (1u << OP1F_KEPT_MADE))) {
-        s.load_waits = 1;
-        s.reride = 0;                                     // the tape before's effect values are not put over this load
+    u32 loads = bits & ((1u << OP1F_KEPT_LOADED) | (1u << OP1F_KEPT_MADE));
+    if (s.wait) --s.wait;
+    if (s.let_go) let_go_frame();
+    if (!s.away && !s.load_waits && tape_recall_asides()) s.owner = tape_sounds_part_tape();   // the tape taken, its id once it has one
+    if (aside) {
+        if (aside != (u32)ASIDE_WAIT) aside_frame(loads);
+        else if (s.retype) retype_frame();
+        else if (s.reride) reride_frame();
+        return;
     }
+    if (loads || s.away) s.load_waits = 1;                // `away` with no load told: the same tape, an ordinary one from now on
     if (s.load_waits) tape_loaded();
     else if (s.retype) retype_frame();
     else if (s.reride) reride_frame();

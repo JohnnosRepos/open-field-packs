@@ -2,8 +2,19 @@
 // Packs L3: Build K's block map unit (which is kept) with its log lines in this project's own
 // words. Until L3 its lines for a block map file that cannot be read or written were the lines stock's own loader
 // and saver print in the same cases: six format strings were stock's, whole or in their first words, and a seventh
-// was made after one of them. They say the same things here, with the same arguments. Nothing else differs from
-// the elder: no statement, no number, no other line.
+// was made after one of them. They say the same things here, with the same arguments. Nothing else differed from
+// the elder at that step: no statement, no number, no other line.
+//
+// Step R83, 8 tracks 24: no good file is replaced by one that was not written whole.
+// Until then no answer of a write was looked at, so on a full disk a file cut short took the good one's place. Now both
+// files are written as temporaries first, every answer is looked at, and each is read back and held to what was to be
+// written, its length and its sum: the length alone does not tell, because the file system can take a write in, find no
+// room for it when the file is closed, answer that all went well and keep the length, and what is missing then reads as
+// zeros. Only when both are whole do they take the good ones' places, the file of tracks 5 to 8 first, as before. Else both
+// good files stay, the temporaries are removed, one line is written, nothing this unit knows of the tape changes, and the
+// save answers 0, or 1 when the files on the disk hold the same tables already. The map's temporary is written before the
+// other one, so that the file of tracks 5 to 8 is the younger of the two without a second write (op1f_xmap_load reads a
+// younger map as another firmware's).
 //
 // Build K: a tape's block map in two files (packs K1 and K1b), and the tape's identity (pack K2).
 //
@@ -42,7 +53,7 @@
 // A chunk stock took and gave back (a take undone under stock) is not seen by this; that needs a sum for every
 // chunk and is left for a later pack.
 //
-// Writing: the extension file first, then stock's. The extension file is written when an extension track holds a
+// Writing: the extension file takes its place first, then stock's. The extension file is written when an extension track holds a
 // chunk or when the file is already there and ours to rewrite; a tape that never used tracks 5 to 8 never gets
 // one. A file of a later version is left as it is (tracks 5 to 8 taken as empty, the file replaced only when they
 // are recorded under this pack): a pack may run as the spare of a later one. And K1b's pack, run as K2's spare or
@@ -73,8 +84,9 @@
 // A version-2 map file of the first builds is still read (tracks 5 to 8 from the one file), and op1f_xmap_convert
 // rewrites it as the two files; build_b_storage.cpp calls that for every tape once a start.
 //
-// Stock functions used: disk_io's fopen 0x8fc22180, fread 0x8fc2214c, fwrite 0x8fc220b8, fclose 0x8fc220a0 and
-// rename 0x8fc222f4, as build_b_storage.cpp has used them since B0b for the same files; the file size 0x8c051f9c;
+// Stock functions used: disk_io's fopen 0x8fc22180, fread 0x8fc2214c, fwrite 0x8fc220b8 and fclose 0x8fc220a0, as
+// build_b_storage.cpp has used them since B0b for the same files; the rename that answers, 0x8c051f88 (1 when it was made),
+// and a file's removal 0x8fcbefb4, as the base uses them; the file size 0x8c051f9c;
 // the logger; and since K2 the json functions as Build B's mixer unit has bound them since B3d (a json file read
 // 0x8c0534d0, has 0x8c085068, get 0x8c084f74, as int 0x8c084840, from int 0x8c083b1c, a null value 0x8c085ba8,
 // destroy 0x8c0844e0), the tape db's set 0x8d4f24dc(2, key, &value) and the mounted tape's index 0x8fc219a8.
@@ -98,7 +110,8 @@ typedef i32 (*FreadFn)(void* destination, i32 size, i32 count, i32 file);
 typedef i32 (*FwriteFn)(const void* source, i32 size, i32 count, i32 file);
 typedef void (*FcloseFn)(i32 file);
 typedef i32 (*FileSizeFn)(const char* path);                     // the file's bytes, -1 when there is none
-typedef void (*RenameFn)(const char* old_path, const char* new_path);
+typedef int (*RenameFn)(const char* old_path, const char* new_path);   // 1 when it was made; the target is replaced
+typedef int (*RemoveFn)(const char* path);
 typedef void (*LogFn)(int level, const char* file, int line, const char* format, ...);
 typedef void (*JsonCtorFn)(void* json, int kind);                // 0: a null value
 typedef void (*JsonDtorFn)(void* json);
@@ -115,7 +128,8 @@ typedef u32 (*FileMtimeFn)(const char* path);                    // the file's m
 #define STOCK_FREAD ((FreadFn)0x8fc2214cu)
 #define STOCK_FWRITE ((FwriteFn)0x8fc220b8u)
 #define STOCK_FCLOSE ((FcloseFn)0x8fc220a0u)
-#define STOCK_RENAME ((RenameFn)0x8fc222f4u)
+#define STOCK_RENAME ((RenameFn)0x8c051f88u)
+#define STOCK_FILE_REMOVE ((RemoveFn)0x8fcbefb4u)
 #define STOCK_FILE_SIZE ((FileSizeFn)0x8c051f9cu)
 #define STOCK_LOG ((LogFn)0x8c053a20u)
 #define STOCK_JSON_CTOR ((JsonCtorFn)0x8c085ba8u)
@@ -167,6 +181,11 @@ enum {
     JSON_OBJECT = 7,                             // a json value's kind, its byte at +4
     SETTLE_FRAMES = 60,                          // a second with the same tape mounted before the json is touched
     PUBLISH_TRIES = 4,
+    MAP_WORDS = 2 + TABLE_ENTRIES,               // stock's file in half-words: 7,756 bytes
+    PIECE_WORDS = 128,                           // what is read back at a time, on the stack
+    JSON_UNREAD = 0x7fffffff,                    // R83: json_id's answer for a json that is there and cannot be read; no id is above 0x3fffffff
+    FAILED_SAME = 1,                             // not written whole, and the files on the disk hold the same
+    FAILED_LOST = 2,                             // and they do not
     LOG_BUDGET = 24,
 };
 
@@ -207,6 +226,7 @@ static u8 tape_hands_off[TAPES];                 // a later pack's file: its id 
 static u32 last_crc[TAPES];                      // stock's file as last read or written
 static u8 last_crc_known[TAPES];
 static u8 publish_tries[TAPES];
+static u8 save_failed[TAPES];                    // R83: 0, or what the saves since the last whole one left, FAILED_SAME or FAILED_LOST: one line for each
 static u32 id_counter;
 static u32 log_budget = LOG_BUDGET;
 // the frame hook's
@@ -276,7 +296,8 @@ static u32 new_id(int tape, u32 stock_crc) {
     return x ? x : 1;
 }
 
-// The id in the tape's json on the disk, 0 for none. Read with stock's own reader, as stock reads another tape's
+// The id in the tape's json on the disk, 0 for none, JSON_UNREAD for a json that cannot be read (R83: a full disk can take
+// the end of one; that says nothing of whose a file is). Read with stock's own reader, as stock reads another tape's
 // json (0x8d4f1ad0); the file is asked for first, and "has" is asked of an object only.
 static u32 json_id(int tape) {
     char path[24];
@@ -285,8 +306,8 @@ static u32 json_id(int tape) {
     Json doc;
     u32 id = 0;
     STOCK_JSON_CTOR(&doc, 0);
-    if (STOCK_JSON_READ_FILE(path, &doc) && ((const u8*)&doc)[4] == JSON_OBJECT && STOCK_JSON_HAS(&doc, ID_KEY))
-        id = (u32)STOCK_JSON_INT(STOCK_JSON_GET(&doc, ID_KEY));
+    if (!STOCK_JSON_READ_FILE(path, &doc) || ((const u8*)&doc)[4] != JSON_OBJECT) id = JSON_UNREAD;
+    else if (STOCK_JSON_HAS(&doc, ID_KEY)) id = (u32)STOCK_JSON_INT(STOCK_JSON_GET(&doc, ID_KEY));
     STOCK_JSON_DTOR(&doc);
     return id;
 }
@@ -308,8 +329,69 @@ static u32 sums_crc(const u32* sums, const u8* flags) {
     return crc_feed(crc_feed(0xffffffffu, sums, TABLE_ENTRIES * 4), flags, TABLE_ENTRIES) ^ 0xffffffffu;
 }
 
-// K5's section written from a pair of arrays. 1 when every item went out.
-static int put_sums(i32 file, const u32* sums, const u8* flags) {
+// R83: a temporary as it goes out, and what is to be found in it when it is read back.
+struct Out {
+    i32 file;
+    u32 crc;                                     // the register, as crc_feed has it
+    u32 bytes;
+    int all;                                     // every write took every item
+};
+
+static int out_begin(Out* out, const char* path) {
+    out->file = STOCK_FOPEN(path, "w+b");
+    out->crc = 0xffffffffu;
+    out->bytes = 0;
+    out->all = 1;
+    return out->file >= 0;
+}
+
+static void out_put(Out* out, const void* data, i32 size, i32 count) {
+    u32 bytes = (u32)size * (u32)count;
+    out->crc = crc_feed(out->crc, data, bytes);
+    out->bytes += bytes;
+    if (out->all && STOCK_FWRITE(data, size, count, out->file) != count) out->all = 0;
+}
+
+// Whether a file is these bytes: the length, and the sum of what is read from it. The length is even in both files.
+static int file_is(const char* path, u32 bytes, u32 crc) {
+    u16 piece[PIECE_WORDS];
+    if (STOCK_FILE_SIZE(path) != (i32)bytes) return 0;
+    i32 file = STOCK_FOPEN(path, "rb");
+    if (file < 0) return 0;
+    u32 c = 0xffffffffu;
+    int whole = 1;
+    for (u32 left = bytes >> 1; left != 0 && whole;) {
+        u32 count = left < (u32)PIECE_WORDS ? left : (u32)PIECE_WORDS;
+        whole = STOCK_FREAD(piece, 2, (i32)count, file) == (i32)count;
+        if (whole) c = crc_feed(c, piece, count * 2);
+        left -= count;
+    }
+    STOCK_FCLOSE(file);
+    return whole && c == crc;
+}
+
+static void remove_there(const char* path) {
+    if (STOCK_FILE_SIZE(path) >= 0) STOCK_FILE_REMOVE(path);
+}
+
+// A whole temporary put in the good file's place. When the disk refuses, the temporary goes, unless no good file is there:
+// the disk may have taken it away before it refused, and the temporary is then the only whole one.
+static int put_in_place(const char* temp, const char* path) {
+    if (STOCK_RENAME(temp, path)) return 1;
+    if (STOCK_FILE_SIZE(path) >= 0) remove_there(temp);
+    return 0;
+}
+
+// The temporary closed, read back and held to what was to be written. 1 when it is whole; else it is removed.
+static int out_end(Out* out, const char* path) {
+    STOCK_FCLOSE(out->file);
+    if (out->all && file_is(path, out->bytes, out->crc)) return 1;
+    remove_there(path);
+    return 0;
+}
+
+// K5's section written from a pair of arrays.
+static void put_sums(Out* out, const u32* sums, const u8* flags) {
     u32 crc = sums_crc(sums, flags);
     u16 head[SUMS_WORDS];
     head[0] = SUMS_MAGIC;
@@ -321,8 +403,9 @@ static int put_sums(i32 file, const u32* sums, const u8* flags) {
     head[6] = 0;
     head[7] = section_check(head);
     ++op1f_xmap_sum_counts[1];
-    return STOCK_FWRITE(head, 2, SUMS_WORDS, file) == SUMS_WORDS && STOCK_FWRITE(sums, 4, TABLE_ENTRIES, file) == TABLE_ENTRIES &&
-           STOCK_FWRITE(flags, 1, TABLE_ENTRIES, file) == TABLE_ENTRIES;
+    out_put(out, head, 2, SUMS_WORDS);
+    out_put(out, sums, 4, TABLE_ENTRIES);
+    out_put(out, flags, 1, TABLE_ENTRIES);
 }
 
 // Reads an extension file that is there. 0: whole; 1: not usable; 2: of a later version (nothing read).
@@ -418,6 +501,15 @@ static void read_ext(int tape, u16* ext, XmapLoad* out) {
         out->rewrite = !(h.flags & EXT_FLAG_BOUND) || h.form != FORM_K2;
         return;
     }
+    // R83: no word of the json's against the file: it is the tape's, when it was bound here once or stock's file is the one it
+    // was written with. It counts as not bound yet, so that the frame hook puts its number into the json again: the json the
+    // unit writes next could be without it, and the load after that would take tracks 5 to 8 as empty.
+    if (h.id && out->json_id == JSON_UNREAD && ((h.flags & EXT_FLAG_BOUND) || same_stock)) {
+        tape_id[tape] = h.id;
+        out->ext = same_stock ? XEXT_SAME : XEXT_CHANGED;
+        out->rewrite = h.form != FORM_K2;
+        return;
+    }
     if (!(h.flags & EXT_FLAG_BOUND) && same_stock) { // not bound yet: stock's file is still the one it was written with
         tape_id[tape] = h.id;
         out->ext = XEXT_SAME;
@@ -482,6 +574,7 @@ int op1f_xmap_load(int tape, u16* stock, u16* ext, XmapLoad* out) {
     forget(tape);
     tape_hands_off[tape] = 0;
     last_crc_known[tape] = 0;
+    save_failed[tape] = 0;                       // R83: what is loaded is what the disk has
 
     char path[24];
     path_of(path, tape, "_map.bin");
@@ -573,18 +666,8 @@ static int ext_file_there(const char* path) {
     return (got == 2 && head[0] == EXT_MAGIC && head[1] > EXT_VERSION) ? 2 : 1;
 }
 
-// The file of tracks 5 to 8, through a temporary and a rename: K1's header and tables as K1 wrote them, K2's
-// identity after them, and K5's sums after that when the caller has them. A temporary that cannot be made is
-// said and the file is left as it was.
-static void write_ext(int tape, const u16* ext, u32 stock_crc, u32 prev_crc, u32 id, int bound, int with_sums) {
-    char temp_path[24], final_path[24];
-    path_of(temp_path, tape, "_ext.tmp");
-    path_of(final_path, tape, "_ext.bin");
-    i32 file = STOCK_FOPEN(temp_path, "w+b");
-    if (file < 0) {
-        STOCK_LOG(1, LOG_FILE, 7, "ext map: %s could not be opened for writing", temp_path);
-        return;
-    }
+// K1's header and tables, as K1 wrote them: the first 7,768 bytes of every file of tracks 5 to 8.
+static void put_ext(Out* out, const u16* ext, u32 stock_crc) {
     u32 body_crc = crc_feed(0xffffffffu, ext, TABLE_ENTRIES * 2) ^ 0xffffffffu;
     u16 header[EXT_HEADER_WORDS];
     header[0] = EXT_MAGIC;
@@ -595,6 +678,22 @@ static void write_ext(int tape, const u16* ext, u32 stock_crc, u32 prev_crc, u32
     header[5] = (u16)(stock_crc >> 16);
     header[6] = (u16)body_crc;
     header[7] = (u16)(body_crc >> 16);
+    out_put(out, header, 2, EXT_HEADER_WORDS);
+    out_put(out, ext, 2, TABLE_ENTRIES);
+    // An entry that changed meanwhile would leave a file whose own sum is wrong, which no load takes.
+    if ((crc_feed(0xffffffffu, ext, TABLE_ENTRIES * 2) ^ 0xffffffffu) != body_crc) out->all = 0;
+}
+
+// The temporary of the file of tracks 5 to 8: K1's part, K2's identity after it, and K5's sums after that when the
+// caller has them. 1 when it stands whole on the disk; else there is none. `said`: a save of this tape has failed already,
+// so a line that it cannot be opened is not written again.
+static int make_ext(const char* path, const u16* ext, u32 stock_crc, u32 prev_crc, u32 id, int bound, int with_sums, int said) {
+    Out out;
+    if (!out_begin(&out, path)) {
+        if (!said) STOCK_LOG(1, LOG_FILE, 7, "ext map: %s could not be opened for writing", path);
+        remove_there(path);
+        return 0;
+    }
     u16 section[ID_WORDS];
     section[0] = ID_MAGIC;
     section[1] = ID_WORDS;
@@ -604,72 +703,118 @@ static void write_ext(int tape, const u16* ext, u32 stock_crc, u32 prev_crc, u32
     section[5] = (u16)(id >> 16);
     section[6] = bound ? EXT_FLAG_BOUND : 0;
     section[7] = section_check(section);
-    STOCK_FWRITE(header, 2, EXT_HEADER_WORDS, file);     // K1's file, as K1 wrote it
-    STOCK_FWRITE(ext, 2, TABLE_ENTRIES, file);
-    STOCK_FWRITE(section, 2, ID_WORDS, file);            // and the identity after it
-    if (with_sums) put_sums(file, op1f_xmap_save_entry_sums, op1f_xmap_save_entry_flags);   // K5: and the sums of the chunks, as the caller collected them
-    STOCK_FCLOSE(file);
-    STOCK_RENAME(temp_path, final_path);
+    put_ext(&out, ext, stock_crc);
+    out_put(&out, section, 2, ID_WORDS);
+    if (with_sums) put_sums(&out, op1f_xmap_save_entry_sums, op1f_xmap_save_entry_flags);   // K5: the sums of the chunks, as the caller collected them
+    return out_end(&out, path);
 }
 
-int op1f_xmap_save(int tape, const u16* stock, const u16* ext) {
-    char temp_path[24], final_path[24];
-    int any = !no_entry(ext);
-    u32 stock_crc = stock_file_crc(stock);
-    path_of(final_path, tape, "_ext.bin");
-    int there = ext_file_there(final_path);
-    if (any && there == 2)
-        STOCK_LOG(2, LOG_FILE, 11, "ext map: %s of a newer version is replaced: tracks 5-8 were recorded under this pack", final_path);
-    if (any) {
-        tape_hands_off[tape] = 0;
-        if (!tape_id[tape]) {                        // the file is new for this tape: a number of its own
-            tape_id[tape] = new_id(tape, stock_crc);
-            tape_bound[tape] = 0;
-            publish_tries[tape] = 0;
-            if (log_budget) {
-                --log_budget;
-                STOCK_LOG(3, LOG_FILE, 13, "tape %d: the ext map takes the id %08x", tape + 1, tape_id[tape]);
-            }
-        }
-    } else if (there != 2) {
-        forget(tape);                                // tracks 5 to 8 are empty: no file of the tape's, or an empty one
-    }
-    int with_sums = any && op1f_xmap_save_sums;      // K5: the caller has just filled the save's two arrays for this tape
-    op1f_xmap_save_sums = 0;
-    int ext_written = 0;
-    u32 prev_crc = last_crc_known[tape] ? last_crc[tape] : stock_crc;
-    u32 id = any ? tape_id[tape] : 0;
-    int bound = any && tape_bound[tape];
-    if (any || there == 1) {                         // the extension file first: it names the stock file that follows
-        write_ext(tape, ext, stock_crc, prev_crc, id, bound, with_sums);
-        ext_written = 1;
-    }
-    path_of(temp_path, tape, "_map.tmp");
-    path_of(final_path, tape, "_map.bin");
-    i32 file = STOCK_FOPEN(temp_path, "w+b");
-    if (file < 0) {
-        STOCK_LOG(1, LOG_FILE, 8, "block map: %s could not be opened for writing", temp_path);
+// The temporary of stock's file: its head and the four tables, byte for byte what stock writes, and the file whose sum
+// the other one names.
+static int make_map(const char* path, const u16* stock, u32 stock_crc, int said) {
+    Out out;
+    if (!out_begin(&out, path)) {
+        if (!said) STOCK_LOG(1, LOG_FILE, 8, "block map: %s could not be opened for writing", path);
+        remove_there(path);
         return 0;
     }
     u16 header[2];
     header[0] = MAP_MAGIC;
     header[1] = 1;                                   // always stock's own version
-    STOCK_FWRITE(&header[0], 2, 1, file);
-    STOCK_FWRITE(&header[1], 2, 1, file);
-    for (u32 track = 0; track < STOCK_TRACKS; ++track)
-        STOCK_FWRITE(stock + track * CHUNKS_PER_TRACK, 2, CHUNKS_PER_TRACK, file);
+    out_put(&out, header, 2, 2);
+    for (u32 track = 0; track < STOCK_TRACKS; ++track) out_put(&out, stock + track * CHUNKS_PER_TRACK, 2, CHUNKS_PER_TRACK);
+    if ((out.crc ^ 0xffffffffu) != stock_crc) out.all = 0;
+    return out_end(&out, path);
+}
+
+// Whether the files on the disk hold these tables already: what a save that was not whole has left to lose. `there` is
+// ext_file_there's answer. The sums of chunks and the identity may be behind; neither is a table. An empty file of tracks
+// 5 to 8 is right beside any map: a load takes it without asking which.
+static int files_hold(const char* map_path, const char* ext_path, int there, int any, const u16* ext, u32 stock_crc) {
+    if (!file_is(map_path, MAP_WORDS * 2, stock_crc ^ 0xffffffffu)) return 0;
+    if (there != 1) return !any;                     // no file of ours: right when tracks 5 to 8 are empty
+    u16 head[EXT_HEADER_WORDS];
+    u16 piece[PIECE_WORDS];
+    i32 file = STOCK_FOPEN(ext_path, "rb");
+    if (file < 0) return 0;
+    int same = STOCK_FREAD(head, 2, EXT_HEADER_WORDS, file) == EXT_HEADER_WORDS && head[0] == EXT_MAGIC && head[1] == EXT_VERSION &&
+               (!any || ((u32)head[4] | ((u32)head[5] << 16)) == stock_crc);
+    for (u32 at = 0; same && at < (u32)TABLE_ENTRIES;) {
+        u32 count = (u32)TABLE_ENTRIES - at < (u32)PIECE_WORDS ? (u32)TABLE_ENTRIES - at : (u32)PIECE_WORDS;
+        same = STOCK_FREAD(piece, 2, (i32)count, file) == (i32)count;
+        for (u32 i = 0; same && i < count; ++i) same = piece[i] == ext[at + i];
+        at += count;
+    }
     STOCK_FCLOSE(file);
-    STOCK_RENAME(temp_path, final_path);
+    return same;
+}
+
+int op1f_xmap_save(int tape, const u16* stock, const u16* ext) {
+    char ext_temp[24], ext_path[24], map_temp[24], map_path[24];
+    path_of(ext_temp, tape, "_ext.tmp");
+    path_of(ext_path, tape, "_ext.bin");
+    path_of(map_temp, tape, "_map.tmp");
+    path_of(map_path, tape, "_map.bin");
+    int any = !no_entry(ext);
+    u32 stock_crc = stock_file_crc(stock);
+    int there = ext_file_there(ext_path);
+    int with_sums = any && op1f_xmap_save_sums;      // K5: the caller has just filled the save's two arrays for this tape
+    op1f_xmap_save_sums = 0;
+    u32 prev_crc = last_crc_known[tape] ? last_crc[tape] : stock_crc;
+    int ours = any || there == 1;                    // a file of tracks 5 to 8 goes with the map
+    int fresh = any && !tape_id[tape];               // the file is new for this tape: a number of its own
+    u32 id = !any ? 0 : fresh ? new_id(tape, stock_crc) : tape_id[tape];
+    int bound = any && !fresh && tape_bound[tape];
+
+    // Both temporaries, whole, before either good file is touched; then the file of tracks 5 to 8 first, as it names the
+    // stock file that follows it.
+    int refused = 0;                                 // a rename the disk refused: the path can show the new file all the same, so this is no save
+    int made = make_map(map_temp, stock, stock_crc, save_failed[tape]);
+    if (!made && STOCK_FILE_SIZE(ext_path) >= 0) remove_there(ext_temp);              // an earlier save's, never the only whole one
+    if (made && ours) {
+        made = make_ext(ext_temp, ext, stock_crc, prev_crc, id, bound, with_sums, save_failed[tape]);
+        if (made && !put_in_place(ext_temp, ext_path)) { made = 0; refused = 1; }
+        if (!made) remove_there(map_temp);           // the good map is as it was
+    }
+    if (made && !put_in_place(map_temp, map_path)) { made = 0; refused = 1; }
+    if (!made) {
+        int same = !refused && files_hold(map_path, ext_path, there, any, ext, stock_crc);
+        u8 now = same ? FAILED_SAME : FAILED_LOST;
+        if (save_failed[tape] < now) {
+            save_failed[tape] = now;
+            STOCK_LOG(2, LOG_FILE, 17, "tape %d: its maps were not written whole: the ones on the disk are kept%s", tape + 1, same ? ", and hold the same" : "");
+        }
+        return same;
+    }
+    if (save_failed[tape]) {
+        save_failed[tape] = 0;
+        STOCK_LOG(2, LOG_FILE, 18, "tape %d: its maps are written whole again", tape + 1);
+    }
+    if (any) {
+        if (there == 2)
+            STOCK_LOG(2, LOG_FILE, 11, "ext map: %s of a newer version is replaced: tracks 5-8 were recorded under this pack", ext_path);
+        tape_hands_off[tape] = 0;
+        if (fresh) {
+            tape_bound[tape] = 0;
+            publish_tries[tape] = 0;
+            tape_id[tape] = id;                      // last: the frame hook puts it into the tape's json from here on
+            if (log_budget) {
+                --log_budget;
+                STOCK_LOG(3, LOG_FILE, 13, "tape %d: the ext map takes the id %08x", tape + 1, id);
+            }
+        }
+    } else if (there != 2) {
+        forget(tape);                                // tracks 5 to 8 are empty: no file of the tape's, or an empty one
+    }
     last_crc[tape] = stock_crc;
     last_crc_known[tape] = 1;
-    if (ext_written && any) {
-        // K5: the file of tracks 5 to 8 is never left the older of the two. A map file that is newer than it means
-        // another firmware saved the map (op1f_xmap_load), so when the clock moved between the two writes above,
-        // the same file is written once more.
-        char ext_path[24];
-        path_of(ext_path, tape, "_ext.bin");
-        if (STOCK_FILE_MTIME(final_path) > STOCK_FILE_MTIME(ext_path)) {
-            write_ext(tape, ext, stock_crc, prev_crc, id, bound, with_sums);
+    // K5: the file of tracks 5 to 8 is never left the older of the two. A map file that is newer than it means another
+    // firmware saved the map (op1f_xmap_load). Written in the order above it is not; were it so all the same, it is
+    // written once more, and left as it is when that is not whole: its sums are then held against the chunks at the next
+    // load, no more. When the disk refuses the rename, the save is to be made again.
+    if (any && STOCK_FILE_MTIME(map_path) > STOCK_FILE_MTIME(ext_path)) {
+        if (make_ext(ext_temp, ext, stock_crc, prev_crc, id, bound, with_sums, 0)) {
+            if (!put_in_place(ext_temp, ext_path)) return 0;
             ++op1f_xmap_sum_counts[2];
         }
     }
@@ -751,23 +896,15 @@ int op1f_xmap_write_plain(int tape, const u16* ext, u32 stock_crc, int only_if_t
     path_of(temp_path, tape, "_ext.tmp");
     path_of(final_path, tape, "_ext.bin");
     if (only_if_there && STOCK_FILE_SIZE(final_path) < 0) return 0;
-    i32 file = STOCK_FOPEN(temp_path, "w+b");
-    if (file < 0) return 0;                          // stock has logged the open
-    u32 body_crc = crc_feed(0xffffffffu, ext, TABLE_ENTRIES * 2) ^ 0xffffffffu;
-    u16 header[EXT_HEADER_WORDS];
-    header[0] = EXT_MAGIC;
-    header[1] = EXT_VERSION;
-    header[2] = EXT_TRACKS;
-    header[3] = CHUNKS_PER_TRACK;
-    header[4] = (u16)stock_crc;
-    header[5] = (u16)(stock_crc >> 16);
-    header[6] = (u16)body_crc;
-    header[7] = (u16)(body_crc >> 16);
-    int put = STOCK_FWRITE(header, 2, EXT_HEADER_WORDS, file) == EXT_HEADER_WORDS && STOCK_FWRITE(ext, 2, TABLE_ENTRIES, file) == TABLE_ENTRIES;
-    if (put && with_sums) put = put_sums(file, op1f_xmap_entry_sums, op1f_xmap_entry_flags);   // K5: the sums the source's load read; the chunks are copies
-    STOCK_FCLOSE(file);
-    if (!put) return 0;                              // the temporary is left; the slot's file is as it was
-    STOCK_RENAME(temp_path, final_path);
+    Out out;
+    if (!out_begin(&out, temp_path)) {               // stock has logged the open
+        remove_there(temp_path);
+        return 0;
+    }
+    put_ext(&out, ext, stock_crc);
+    if (with_sums) put_sums(&out, op1f_xmap_entry_sums, op1f_xmap_entry_flags);   // K5: the sums the source's load read; the chunks are copies
+    if (!out_end(&out, temp_path)) return 0;         // not whole: the slot's file is as it was
+    if (!put_in_place(temp_path, final_path)) return 0;
     forget(tape);                                    // nothing is known of the slot's file until its tape is loaded
     tape_hands_off[tape] = 0;
     last_crc_known[tape] = 0;

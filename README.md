@@ -62,13 +62,19 @@ I want them to feel stock. Each one should look and play like something Teenage 
       <a href="more%20sounds/README.md">manual</a>
     </td>
     <td align="center" width="33%">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="readme/pack-scratch-tape-dark.svg"><img src="readme/pack-scratch-tape-light.svg" alt="" width="150"></picture><br>
+      <b>scratch tape</b><br>
+      <sub>A draft tape behind each of your tapes, one tap of the tape key away.</sub><br>
+      <a href="scratch%20tape/README.md">manual</a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
       <picture><source media="(prefers-color-scheme: dark)" srcset="readme/pack-sidechain-dark.svg"><img src="readme/pack-sidechain-light.svg" alt="" width="150"></picture><br>
       <b>sidechain</b><br>
       <sub>One tape track ducks another, or ducks to the beat.</sub><br>
       <a href="sidechain/README.md">manual</a>
     </td>
-  </tr>
-  <tr>
     <td align="center" width="33%">
       <picture><source media="(prefers-color-scheme: dark)" srcset="readme/pack-tape-automation-dark.svg"><img src="readme/pack-tape-automation-light.svg" alt="" width="150"></picture><br>
       <b>tape automation</b><br>
@@ -81,7 +87,6 @@ I want them to feel stock. Each one should look and play like something Teenage 
       <sub>Each tape keeps its own sounds and master settings and brings them back on load.</sub><br>
       <a href="tape%20recall/README.md">manual</a>
     </td>
-    <td width="33%"></td>
   </tr>
 </table>
 </div>

@@ -17,7 +17,7 @@ typedef int (*FileSizeFn)(const char* path);
 
 **The threads.** *The main thread* runs the start-up. *The display thread* draws a frame some sixty times a second; the shared part calls our frame functions from it. *The key thread* hands key presses and knob turns to the mode that is shown. *The audio thread* makes the sound, a block of 64 samples at a time, and must never wait: no log line, no file, no memory asked for there. Where the last column says "ours", it names the threads our code calls the function on today; that it is safe on another thread has not been shown.
 
-There are 148 functions bound in the sources. 68 are described below, by subject. The other 80 are listed at the end with their type and the files that bind them: their words are still to be written.
+There are 149 functions bound in the sources. 69 are described below, by subject. The other 80 are listed at the end with their type and the files that bind them: their words are still to be written.
 
 ## The log
 
@@ -44,15 +44,16 @@ A path is a C text, counted from the top of the unit's disk, with no slash in fr
 | `0x8fc220a0` | `void fclose(i32 file)` | Closes a file opened with `fopen`. | As `fopen`. |
 | `0x8fc222f4` | `void rename(const char* old_path, const char* new_path)` | Gives a file another path, over a file that is there already. Our code writes a file under a spare name and renames it over the real one, so that a power cut leaves the old file or the new one, never half of one. | As `fopen`. |
 | `0x8fcbc350` | `u32 file_mtime(const char* path)` | A number for when the file was last written; 0 when there is no such file. Our code only compares two such numbers: of two files, the one written later never has the smaller number. What the number counts in has not been established. | Not the audio thread. |
+| `0x8fcbefb4` | `int file_remove(const char* path)` | Removes the file at a path. Gives back 0 when the file is gone. | Ours: the thread that saves a tape. |
 | `0x8c051e28` | `void* dir_open(const char* path)` | Opens a folder to list it. The path has no slash at its end. Gives back a handle, or 0 when the folder cannot be opened. | Not the audio thread. Ours: the main thread at the start, the disk mode's thread. |
 | `0x8c0a4bd0` | `const char* dir_next(void* dir)` | The next entry of a folder opened with `dir_open`, or 0 at the end. The entry's name is the text that starts 11 bytes into what comes back. Do not count on the order of the entries: our code sorts the names itself. | As `dir_open`. |
 | `0x8c0a57d4` | `int dir_close(void* dir)` | Closes a folder opened with `dir_open`. | As `dir_open`. |
 | `0x8c051f88` | `int rename(const char* from, const char* to)` | The third family's rename (the firmware's file class, `open` below), not the second family's `rename` above. Gives a file another path, over a file that is there already: `from` and `to` are paths as `file_size` takes them. Both must be counted from the top of the disk or both begin with a slash: one of each stops the unit. Not 0 when the rename was made. | Not the audio thread. Ours: the display thread, the main task when it handles a SysEx message. |
 | `0x8c052054` | `int is_folder(const char* path)` | Not 0 when the path opens as a folder, written without a slash at its end. It opens the folder and closes it again. | As `rename`. |
 | `0x8fcba988` | `int open(const char* path, const char* mode)` | The third family: the calls of the firmware's file class. Opens a file and gives back a handle, or -1 with a line in the log. `mode` is one of four texts, compared as texts: `rb`, `ab`, `r+b` and `w+b`, which makes the file anew. Any other mode is refused with a line. A path that begins with a slash is taken from the device's root; any other is counted from the top of the unit's disk. | Not the audio thread. Ours: the display thread, the disk mode's thread, the main task when it handles a SysEx message. |
-| `0x8fcba954` | `int read(void* buffer, u32 size, u32 count, int handle)` | Reads `count` items of `size` bytes from a file opened with `open`. Gives back the number of items read. The handle is the fourth argument, so it travels on the stack. | As `open`. |
+| `0x8fcba954` | `int read(void* buffer, int size, int count, int descriptor)` | Reads `count` items of `size` bytes from a file opened with `open`. Gives back the number of items read. The handle is the fourth argument, so it travels on the stack. | As `open`. |
 | `0x8fcba8c0` | `int write(const void* data, u32 size, u32 count, int handle)` | Writes `count` items of `size` bytes into a file opened with `open`. Gives back the number of items written, or 0 with the line `write error` in the log. The handle is the fourth argument. | As `open`. |
-| `0x8fcba8ac` | `void close(int handle)` | Closes a file opened with `open`. | As `open`. |
+| `0x8fcba8ac` | `int close(int descriptor)` | Closes a file opened with `open`. | As `open`. |
 
 ## JSON values and JSON files
 
