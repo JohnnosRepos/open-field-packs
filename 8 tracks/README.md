@@ -21,6 +21,16 @@ Everything stays with the tape: the audio, the clips, the volume and pan of 5 to
 
 In disk mode, each tape folder shows `track_5.wav` to `track_8.wav` next to the usual four.
 
+## When the disk is full
+
+A save of the tape that doesn't go through whole never replaces the last good one, so a full disk no longer empties a tape.
+
+With open-field 0.55 or newer, a red notice at the top left says DISK FULL: TAPE NOT SAVED when a recording couldn't be saved. Free some room on the unit, by deleting a sound for example, and leave that tape loaded: it's saved by itself within about ten seconds.
+
+**Until then, don't load another tape, don't open the disk mode and don't switch off.** The tape would go back to its last good save, and what you recorded after the disk filled up would be lost. Don't keep recording over the same spot either.
+
+On an older open-field your tapes are kept the same way, but the screen says nothing.
+
 ## Without the pack
 
 The stock firmware still plays the tape: tracks 1 to 4 are stored exactly the way it stores them, and 5 to 8 sit beside them in files it leaves alone.
@@ -30,6 +40,14 @@ One thing to watch: if you record on that tape without the pack, the firmware ma
 ## Not tried on a unit yet
 
 MIDI control of tracks 5 to 8 (channels 5 to 8 should set their level, pan and mute), and the cassette and mini-disc tape styles with eight tracks. Importing a file onto `track_5.wav` to `track_8.wav` in disk mode is not supported: don't.
+
+## Version 24
+
+Version 24 does two things. It keeps your tapes whole on a full disk, as described above: before, 8 tracks put a save cut short in the place of the good one, and the tape could come back empty. And with scratch tape it keeps the undo steps of tracks 5 to 8 while you're on the other side, so undo and redo work on all eight tracks after you switch back. That second part needs open-field 0.55. There was no public version 23.
+
+Version 24 has run on a unit with 48 packs, scratch tape and tape recall among them: recordings on tracks 1 and 5 of a scratch, a lift there dropped on its tape, undo on both sides, 80 switches in a row and a restart, with no fault in the unit's log. The full disk was tried in an emulator only, with many amounts of room left. It hasn't been tried on a unit yet.
+
+To go back, copy 8 tracks 22 over it: [its file is at commit `3297e1e`](https://github.com/LaP0573/open-field-packs/raw/3297e1ea76af73bae916f19b142b5f19d41e2869/8%20tracks.pack).
 
 ## Version 22
 

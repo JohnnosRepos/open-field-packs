@@ -36,6 +36,7 @@ Nothing is copied between two tapes that have their own sounds: the files are mo
 
 - A tape with nothing saved, a new one say, keeps what is playing: it starts with a copy of the sounds and settings you had.
 - A copy of a tape takes its sounds and settings along.
+- With scratch tape, a scratch has no sounds or settings of its own. Tap over to it and what you hear stays as it is. What you change there (a sound, the master settings, `M1`, `M2`, the tape speed) is kept with its tape. This needs open-field 0.55 or newer, as scratch tape does.
 - If the power goes in the middle of a change of tapes, the next start finishes it.
 - When you delete a tape, its sounds go at the next start. Before it removes them, tape recall looks for the tape among the unit's eight and among the tapes other packs keep on the unit, vtape's for one. If it finds the tape, or can't read something, the sounds stay. This needs open-field 0.52 or newer; with an older one a deleted tape's sounds stay in the folder.
 - Version 7 looked at the unit's eight tapes only, so beside vtape it deleted the sounds of vtape's other tapes. If you run both, use version 8 or newer.

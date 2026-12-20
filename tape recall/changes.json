@@ -1,6 +1,15 @@
 {
   "changes": [
     {
+      "version": 9,
+      "date": "2026-12-20",
+      "items": [
+        "Works with the new pack scratch tape: switch between a tape and its scratch, and your sounds and master settings stay as they are.",
+        "What you change while you're on a scratch, a sound, the master EQ or the tape speed, is kept with its tape.",
+        "Both need open-field 0.55. With an older one, tape recall works as version 8 did."
+      ]
+    },
+    {
       "version": 8,
       "date": "2026-12-19",
       "items": [

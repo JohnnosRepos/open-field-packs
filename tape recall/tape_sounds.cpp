@@ -43,6 +43,12 @@
 //
 // Tape recall 8: a set is removed only when no other file on the unit names its id either. A pack may hold tapes beside
 // the unit's eight places, as files of its own; version 7 took their sets for a deleted tape's ("the look", below).
+//
+// Tape recall 9 (base 83): a tape that stands beside another one (tape_recall_aside, tape_recall.cpp) is no tape to this
+// part: no id read, given or set, no switch. `tape` stays the last ordinary tape loaded, the one whose sounds play or are
+// on their way, so that a switch under way ends for that tape, the setting PER TAPE turned on or off counts for it, the
+// way back to it is no switch and the way to a third tape is one from the owner. A start on such a tape takes it from
+// the journal (`seen`). Once it stands aside no more while loaded, it is read as if just loaded.
 
 #include "build_r6e_card.h"
 
@@ -100,6 +106,7 @@ static const char STATE_FILE[] = "state.txt";             // versions 1 and 2: r
 static const char* const JOURNAL[2] = { "state_a.txt", "state_b.txt" };
 
 extern "C" const Op1fCard op1f_card_tape_recall OP1F_NAMED("op1f_card_tape_recall");
+extern "C" unsigned tape_recall_aside(void) OP1F_NAMED("tape_recall_aside");   // tape_recall.cpp: 0 in any frame of a base before 83
 
 enum {
     FOLDER = 0,                 // the card's one folder, hidden
@@ -170,7 +177,8 @@ static struct {
     u32 write_failed, wrote, gave, filed;       // in this frame: a write failed (again at the next), one landed, gives made, another write
     u32 old_state, retaking, retake_at, retake_asked, said_guard;   // state.txt to remove; owed slots asked again
     u32 retake_tries[SLOTS];                    // per owed slot: its asks queued and not told
-    u32 tape;                                   // the id of the tape loaded, 0 not known yet
+    u32 tape;                                   // the id of the tape loaded (one aside: of the last ordinary one), 0 not known yet
+    u32 was, aside, said_aside;                 // the tape known before the last load told; the tape loaded stands aside
     u32 first_read;                             // the first tape read since the start is done
     u32 load_waits;                             // a tape load told, its value not read yet: 1 loaded, 2 made
     u32 set_waits, set_id, set_new;             // the tape's value to set, its id, a new id (state.txt written first)
@@ -767,9 +775,43 @@ static void tape_set() {
     ts.tape = ts.set_id;
 }
 
+// The tape loaded stands beside another one, `loads` told in this frame or not: nothing is read or set, and `tape` stays
+// the last ordinary tape. When that one's id was not read, or not set yet (the base refuses a set while a load is untold:
+// what was read may be this tape's value already), or this one was first taken for an ordinary tape (its word came late):
+// the tape known before it. At a start: the last tape the journal names.
+extern "C" unsigned tape_sounds_part_read(unsigned* id) OP1F_NAMED("tape_sounds_part_read");
+static void tape_aside(u32 loads) {
+    if (ts.aside && !loads) return;
+    tidy_back();
+    if (!ts.first_read) {
+        unsigned own = 0;
+        ts.first_read = 1;
+        if (tape_sounds_part_read(&own) && own && own == ts.seen) ts.seen = ts.owner;   // its own, from a start that took it for an ordinary one
+        ts.tape = ts.seen;
+    } else if (!loads || !ts.tape || ts.set_waits) {
+        ts.tape = ts.seen = ts.was;
+    }
+    ts.load_waits = 0;
+    ts.set_waits = 0;
+    ts.set_new = 0;
+    ts.aside = 1;
+    if (ts.said_aside) return;
+    ts.said_aside = 1;
+    if (may_say())
+        op1f_log(3, LOG_FILE, 36, "tape sounds: the tape loaded stands beside another one: nothing stored or given for it, the last tape %u (said once a start)", ts.tape);
+}
+
 static void tape_told() {
     u32 bits = ts.told;
     ts.told = 0;
+    if (tape_recall_aside()) {
+        tape_aside(bits & ((1u << OP1F_KEPT_LOADED) | (1u << OP1F_KEPT_MADE)));
+        return;
+    }
+    if (ts.aside) {                                       // another tape; or, with no load told, the same one, ordinary from now on
+        ts.aside = 0;
+        bits = (bits & ((1u << OP1F_KEPT_LOADED) | (1u << OP1F_KEPT_MADE))) | 1u << OP1F_KEPT_LOADED;   // a SAVED beside it is the tape aside's
+    }
     if ((bits & (1u << OP1F_KEPT_SAVED)) && ts.fresh && ts.tape == ts.fresh && !ts.set_waits) {
         ts.fresh = 0;                                     // the tape's file was written with its id
         ts.fresh_was = 0;
@@ -779,10 +821,44 @@ static void tape_told() {
         ts.load_waits = ts.last_load == (u32)OP1F_KEPT_MADE ? 2u : 1u;
         ts.set_waits = 0;
         ts.set_new = 0;
+        if (ts.tape) ts.was = ts.tape;
         ts.tape = 0;                                      // not known until its value is read
     }
     if (ts.load_waits) tape_loaded();
     if (ts.set_waits) tape_set();
+}
+
+// For save_mod.cpp: the ordinary tape loaded, or while one aside is loaded the one whose sounds play (0 not known).
+extern "C" unsigned tape_sounds_part_tape(void) OP1F_NAMED("tape_sounds_part_tape");
+extern "C" unsigned tape_sounds_part_tape(void) {
+    return ts.tape;
+}
+
+// For save_mod.cpp: the id the loaded tape's value holds now into *id (0 for none): 1, or 0 when it is not to be had yet.
+extern "C" unsigned tape_sounds_part_read(unsigned* id) {
+    int got = op1f_value_get(&op1f_card_tape_recall, (unsigned)OP1F_KEEP_TAPE, 0, KEPT, ts.text, (unsigned)TEXT_ROOM);
+    if (got == OP1F_NOT_NOW) return 0;
+    *id = got >= 0 ? read_id(ts.text) : 0u;
+    return 1;
+}
+
+// For save_mod.cpp, on base 83: the id the tape of a place of the unit's list holds into *id (0 for none, or a place not to be
+// read): 1, or 0 when it is not to be had yet.
+extern "C" int tape_sounds_part_at(unsigned place, unsigned* id) OP1F_NAMED("tape_sounds_part_at");
+extern "C" int tape_sounds_part_at(unsigned place, unsigned* id) {
+    int got = op1f_tape_place(&op1f_card_tape_recall, place, KEPT, 0, ts.text, (unsigned)TEXT_ROOM);
+    if (got == OP1F_NOT_NOW) return 0;
+    *id = got > 0 ? read_id(ts.text) : 0u;
+    return 1;
+}
+
+// For save_mod.cpp: t<id>/ into `out`; answers its length (a file of the tape's set folder begins so).
+extern "C" unsigned tape_sounds_part_folder(char* out, unsigned id) OP1F_NAMED("tape_sounds_part_folder");
+extern "C" unsigned tape_sounds_part_folder(char* out, unsigned id) {
+    out[0] = 't';
+    u32 at = put_number(out, 1, id);
+    out[at++] = '/';
+    return at;
 }
 
 // ---------------------------------------------------------------- the switch's helpers
@@ -1330,7 +1406,7 @@ static u32 journal_ids(u32* ids) {
 // 1 when nothing else is to do: the first tape read done, no step, nothing owed, no version-1 clean, state.txt gone, no
 // tape load or value set waiting, the tape loaded known, 10 s after the start.
 static int tidy_ready() {
-    return ts.first_read && !ts.step && !ts.owed && !ts.clean_id && !ts.old_state && !ts.load_waits && !ts.set_waits && ts.tape &&
+    return !ts.aside && ts.first_read && !ts.step && !ts.owed && !ts.clean_id && !ts.old_state && !ts.load_waits && !ts.set_waits && ts.tape &&
            ts.live >= (u32)TIDY_MS;
 }
 
@@ -2043,6 +2119,7 @@ extern "C" void tape_sounds_part_frame(const Op1fFrame* now) {
     if (!ts.state_read) {
         if (!state_read()) return;
         ts.state_read = 1;
+        ts.was = ts.seen;                                 // the last tape of the sitting before
     }
     tape_told();
     if (ts.live >= (u32)SETTLE_MS && phases()) idle();

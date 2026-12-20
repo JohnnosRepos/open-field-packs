@@ -33,6 +33,8 @@ Let go and you're back on 1 to 4.
 ## Good to know
 
 - Everything stays with the tape: the audio, the clips, the volume and pan of 5 to 8, and which track was selected. Mutes aren't saved, same as stock.
+- On a full disk your tapes stay whole. If a red notice says **DISK FULL: TAPE NOT SAVED** (open-field 0.55 or newer), free some room on the unit, by deleting a sound for example, with that tape still loaded: it's saved by itself within about ten seconds. Until then, don't load another tape, don't open the disk mode and don't switch off, or what you recorded after the disk filled up is lost.
+- With scratch tape, undo and redo work on all eight tracks after you switch to the scratch and back. This needs open-field 0.55 or newer.
 - In disk mode, each tape folder shows **track_5.wav** to **track_8.wav** next to the usual four.
 - Don't copy a file onto **track_5.wav** to **track_8.wav** in disk mode: importing onto tracks 5 to 8 is not supported.
 - Import onto **track_1.wav** to **track_4.wav** only in the folder of the tape that is loaded on the unit. An import into another tape can give that tape the loaded tape's settings and lose the clips of its tracks 5 to 8.

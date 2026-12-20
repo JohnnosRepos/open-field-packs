@@ -1,4 +1,8 @@
 // Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
+// Step R82, the pack 8 tracks (version 23), edited in place: where the undo unit (8 tracks/build_r82_ext_undo.cpp) is
+// linked, its call once a frame (op1f_ext_undo_frame: the table of tracks 5 to 8 of each undo record said to a base that
+// keeps undo steps across a tape load, until it holds it). Without that unit nothing changes.
+//
 // Step R72, the pack 8 tracks, edited in place: where the stages unit (8 tracks/build_r72_ext_stages.cpp) is linked,
 // its call once a frame (op1f_ext_stages_frame: a line on the log for each stage joined and each one switched off for
 // a call that took too long). Without that unit nothing changes.
@@ -119,6 +123,7 @@ extern "C" u32 OP1F_WEAK op1f_ext_solo_stock_blocks OP1F_NAMED("op1f_ext_solo_st
 // that unit is as before.
 extern "C" void OP1F_WEAK op1f_tape_view_frame(const Op1fFrame* now) OP1F_NAMED("op1f_tape_view_frame");
 extern "C" void OP1F_WEAK op1f_ext_stages_frame() OP1F_NAMED("op1f_ext_stages_frame");   // R72: the stages' joins and switch-offs, on the log
+extern "C" void OP1F_WEAK op1f_ext_undo_frame() OP1F_NAMED("op1f_ext_undo_frame");       // R82: tracks 5 to 8 in the undo steps the base keeps
 
 // Asked weakly: the base's count of the pictures it served, and a function of the pack `sidechain`, which says that
 // pack runs.
@@ -267,6 +272,7 @@ extern "C" void eight_tracks_frame(const Op1fFrame* now) {
     if (framed && solo_there()) op1f_solo_frame(now->mode);           // R6g: out of the tape, no hold of tracks 5-8 lasts
     if (framed && &op1f_tape_view_frame != 0) op1f_tape_view_frame(now);   // R50: the eight lanes, to the base's tape view
     if (&op1f_ext_stages_frame != 0) op1f_ext_stages_frame();         // R72: a line for a stage joined or switched off
+    if (&op1f_ext_undo_frame != 0) op1f_ext_undo_frame();             // R82: said to the base once, where it keeps undo steps
     op1f_tape_keeps_frame();                                          // R4b: a tape told of, and the base's values of the tape
     op1f_sums_frame();                                                // sums learnt by reading on their way to the file, the sums' log lines
     op1f_xmap_frame();                                                // binds the mounted tape's extension file to its json

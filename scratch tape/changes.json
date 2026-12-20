@@ -1,0 +1,14 @@
+{
+  "changes": [
+    {
+      "version": 1,
+      "date": "2026-12-20",
+      "items": [
+        "A draft tape behind each tape: tap tape on the tape screen to go there, tap again to come back.",
+        "Each side keeps its clips, its place, its loop and its undo steps. The tempo and the tape type follow your tape.",
+        "Scratch tapes stay out of the tape list. Delete a tape and its scratch goes with it.",
+        "SHORTCUT, under PACKS in the settings: one tap, or two quick ones."
+      ]
+    }
+  ]
+}
