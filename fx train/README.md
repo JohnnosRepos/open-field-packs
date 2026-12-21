@@ -63,7 +63,7 @@ A tap on that knob only ends the stop: the wagon's own name comes back, and a se
 
 An uncoupled wagon costs nothing, so its knob never stops: choose any effect for it. The lamp's wagon is the exception: the unit's own effect switch can turn it on, so its knob still stops on an effect that won't fit. Coupling a wagon with a hold is held to the same room: if it won't fit, the wagon stays uncoupled and FULL shows for a second.
 
-With open-field 0.51 or later, if an effect starts taking more while you play (a setting turned up, a busier part) and the unit runs out of time, open-field switches off whatever overloads it, with a red box of its own on any screen, and the PERFS page says what it switched off. fx train leaves that to open-field and doesn't switch wagons off itself.
+With open-field 0.51 or later, if an effect starts taking more while you play (a setting turned up, a busier part) and the unit runs out of time, open-field switches off whatever overloads it, with a red box of its own on any screen, and the PERFS page says what it switched off. fx train leaves that to open-field and doesn't switch wagons off itself. With 0.56 or later, when that's another pack's effect on a wagon, only that wagon goes off and shows uncoupled: hold its knob to couple it again, or press the red knob on PERFS where it says PRESS: BACK ON on the line of that effect's pack, while you're still on that sound.
 
 Some packs' effects have extra settings beyond their four knobs (often on shift). If the pack is made to keep them per wagon, which open-field 0.26 made possible, each wagon keeps its own, in the sound (on the master, in fx train's own file) and in your saved trains. Otherwise they belong to the sound: two wagons with the same effect on one sound share them, and a saved train doesn't carry them.
 
@@ -97,9 +97,23 @@ Saved trains are files, 64 slots, in the `fx` folder in disk mode. Copy them to 
 
 A sound that was on train plays the effect that was under the lamp, as it was saved, and so does the master. Your saved trains stay on the disk.
 
-fx train 33 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on the newest release, and the start screen then shows its number, such as `1.7.3 - open-field 0.38`.
+fx train 34 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on the newest release, and the start screen then shows its number, such as `1.7.3 - open-field 0.38`.
 
-From 0.26 to 0.50, fx train 33 works exactly as 32: the train keeps a budget of its own (a bit smaller on the master), the percentages are shares of that budget, and fx train itself switches off a wagon that pushes the train past it, with a red box such as "CUBE OFF: TOO HEAVY".
+From 0.26 to 0.50, fx train 34 works exactly as 32: the train keeps a budget of its own (a bit smaller on the master), the percentages are shares of that budget, and fx train itself switches off a wagon that pushes the train past it, with a red box such as "CUBE OFF: TOO HEAVY". From 0.51 to 0.55, it works exactly as 33.
+
+## Version 34
+
+With open-field 0.56 (base 85) or later:
+
+- When open-field switches off another pack's effect on a wagon because the unit ran out of time, only that wagon goes off, not the whole train. fx train uncouples it, as a hold of its knob would, and the other wagons play on.
+- Hold its knob and it couples again: the effect gets another go at once. Or press the red knob on PERFS (shift + COM, T1, PERFS) where it says PRESS: BACK ON on the line of that effect's pack, and the wagon couples again by itself, as long as you're still on that sound with that effect on the wagon. No restart needed.
+- On a sound, the wagon under the lamp goes off with the unit's own effect switch, and switching that back on couples it again. Wagons with the unit's own effects aren't touched.
+
+On open-field 0.55 or older, 34 is 33 exactly.
+
+I've run 34 in atticusmas's emulator, op1emu, then on my own OP-1 Field with open-field 0.56 and 60 packs. A heavy test effect of mine, never published, on the second wagon of a sound's train was switched off and showed uncoupled; a hold coupled it again, and after a second switch-off the red knob on PERFS did too. With two heavy wagons the train refused the second one first (NEEDS 55%, 7% FREE).
+
+To go back, copy fx train 33 over it: [its file is at commit `37f966f`](https://raw.githubusercontent.com/LaP0573/open-field-packs/37f966fa149be9d2ad565749a68f719f1415d5f4/fx%20train.pack).
 
 ## Version 33
 
