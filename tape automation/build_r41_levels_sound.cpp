@@ -29,7 +29,15 @@
 // op1f_duck_gain), which the loader gives to one pack only, so sidechain was left out while levels ran, and they wrote
 // the hold-to-solo words themselves. This version defines none of the duck's names and never touches those words.
 //
-// Written straight for OS 1.7.3. Audio thread (levels_track_gains): nothing logged, no floats, nothing divided, no
+// Version 15: levels from 0 to 200, 100 the track as recorded, 200 twice the signal. A level above 100 is
+// heard only through a join that can raise a track: 8 tracks 25's op1f_track_gain4_join (all eight tracks) where it is
+// offered, else, with no 8 tracks, the base's op1f_tape_gain4_join (its mark op1f_tape_gain4_1; tracks 1 to 4). Their
+// function, levels_track_gains4, writes levels_gain29's whole gain, Q3.29 (0x20000000 as recorded); the contract is
+// the elder joins' with those words (8 tracks/build_r44_track_gains.cpp). Where neither is offered, levels_sound_join
+// takes the elder joins as version 14 did, with levels_track_gains, whose Q31 gains stop at the track as recorded: a
+// level above 100 is heard there as 100. All six names are taken weak.
+//
+// Written straight for OS 1.7.3. Audio thread (levels_track_gains, levels_track_gains4): nothing logged, no floats, nothing divided, no
 // 64-bit arithmetic, no call of the base, the firmware or a runtime (it calls the marks unit's levels_level8_fast and
 // levels_gain, this pack's own plain code). Its worst case, 128 marks: for each of the 8 tracks a binary search of at
 // most 8 turns and, inside a fade, a divide of 16 turns (versions 1 to 3 read the whole table for each track, 8 x 128
@@ -59,6 +67,10 @@ extern "C" int __attribute__((weak)) op1f_track_gain_join(void (*fn)(int* gains)
 // Base 56's header gives the card as `const Op1fCard*` (this unit does not include that header).
 extern "C" int __attribute__((weak)) op1f_tape_gain_join(const void* card, void (*fn)(int* gains)) asm("op1f_tape_gain_join");
 extern "C" const char __attribute__((weak)) levels_tape_gain_mark asm("op1f_tape_gain_1");
+// Version 15: the joins that can raise a track, 8 tracks 25's and the base's (its mark first); optional, 0 where absent.
+extern "C" int __attribute__((weak)) op1f_track_gain4_join(void (*fn)(int* gains)) asm("op1f_track_gain4_join");
+extern "C" int __attribute__((weak)) op1f_tape_gain4_join(const void* card, void (*fn)(int* gains)) asm("op1f_tape_gain4_join");
+extern "C" const char __attribute__((weak)) levels_tape_gain4_mark asm("op1f_tape_gain4_1");
 
 // Audio thread, from 8 tracks (or, version 10, the base) once a block while the tape moves: this block's gain of each
 // track from the tape's place, into gains[0..7] (each full on entry), and nowhere else of the caller's. Through the
@@ -78,12 +90,37 @@ extern "C" void levels_track_gains(i32* gains) {
     levels_blocks = levels_blocks + 1u;
 }
 
-// Display thread, once: levels_track_gains joined to 8 tracks' list where its name is offered, else (version 10) to
-// the base's where its mark is offered, with `card`, the pack's own card the page hands; never both. Answers which
-// (LEVELS_JOIN_*, build_r41_levels.h).
+// Version 15, audio thread, from 8 tracks' or the base's gain4 list once a block while the tape moves: this block's
+// whole gain of each track, Q3.29 (0x20000000 as recorded, up to 0x40000000 at level 200), into gains[0..7] (each
+// 0x20000000 on entry), and nowhere else of the caller's. levels_gain_now keeps the Q31 part (at most full), as the
+// elder function's, for a reader that shows it.
+extern "C" void levels_track_gains4(i32* gains) asm("levels_track_gains4");
+extern "C" void levels_track_gains4(i32* gains) {
+    const LevelsTable* table = &levels_tables[levels_live & 1u];
+    i32 place = POSITION64;
+    u32 frame = place < 0 ? 0u : (u32)place >> 6;
+    if (frame >= FRAMES_MOST) frame = 0;
+    for (int t = 0; t < LEVELS_TRACKS; ++t) {
+        u32 level8 = levels_level8_fast(table, t, frame);
+        gains[t] = levels_gain29(level8);
+        levels_gain_now[t] = levels_gain(level8);
+    }
+    levels_frame_now = frame;
+    levels_blocks = levels_blocks + 1u;
+}
+
+// Display thread, once: version 15's levels_track_gains4 joined to 8 tracks' gain4 list where its name is offered,
+// else to 8 tracks' elder list (levels_track_gains) where that name is, else, with no 8 tracks, to the base's gain4
+// list where its mark and name are offered, else to the base's elder one (version 10) where its mark is; with `card`,
+// the pack's own card the page hands, for the base's joins alone; one join only, a full list not followed by another.
+// Answers which (LEVELS_JOIN_*, build_r41_levels.h).
 unsigned int levels_sound_join(const void* card) {
+    if (&op1f_track_gain4_join != 0)
+        return op1f_track_gain4_join(levels_track_gains4) == 1 ? LEVELS_JOIN_EIGHT4 : LEVELS_JOIN_EIGHT4_FULL;
     if (&op1f_track_gain_join != 0)
         return op1f_track_gain_join(levels_track_gains) == 1 ? LEVELS_JOIN_EIGHT : LEVELS_JOIN_EIGHT_FULL;
+    if (&levels_tape_gain4_mark != 0 && &op1f_tape_gain4_join != 0)
+        return op1f_tape_gain4_join(card, levels_track_gains4) == 1 ? LEVELS_JOIN_BASE4 : LEVELS_JOIN_BASE4_FULL;
     if (&levels_tape_gain_mark == 0 || &op1f_tape_gain_join == 0) return LEVELS_JOIN_NONE;
     return op1f_tape_gain_join(card, levels_track_gains) == 1 ? LEVELS_JOIN_BASE : LEVELS_JOIN_BASE_FULL;
 }

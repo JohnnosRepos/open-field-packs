@@ -37,8 +37,10 @@ Nothing is copied between two tapes that have their own sounds: the files are mo
 
 - A tape with nothing saved, a new one say, keeps what is playing: it starts with a copy of the sounds and settings you had.
 - A copy of a tape takes its sounds and settings along.
+- With scratch tape, a scratch has no sounds or settings of its own. Tap over to it and what you hear stays as it is. What you change there (a sound, the master settings, M1, M2, the tape speed) is kept with its tape. This needs open-field 0.55 or newer, as scratch tape does.
 - If the power goes in the middle of a change of tapes, the next start finishes it.
-- When you delete a tape, its sounds go at the next start: tape recall removes what it kept for tapes that are no longer on the unit, and never touches the sounds of a tape that is still there. This needs open-field 0.52 or newer; with an older one a deleted tape's sounds stay in the folder.
+- When you delete a tape, its sounds go at the next start. Before it removes them, tape recall looks for the tape among the unit's eight and among the tapes other packs keep on the unit, vtape's for one. If it finds the tape, or can't read something, the sounds stay. This needs open-field 0.52 or newer; with an older one a deleted tape's sounds stay in the folder.
+- Version 7 looked at the unit's eight tapes only, so beside vtape it deleted the sounds of vtape's other tapes. If you run both, use version 8 or newer.
 - Tapes saved with save mod keep their master EQ, effect, compressor, M1, M2 and speed.
 - Don't run it beside save mod. With both on the unit, save mod keeps the master settings, by its own older rules, and tape recall only the sounds. The install page takes save mod off the unit when it puts tape recall on. If you copy files by hand, delete `save mod.pack` from `packs/` in disk mode.
 - Test versions of save mod that kept sounds per tape left folders `tape-1` to `tape-8` in `user/pf/save-mod/`. tape recall doesn't read them and leaves them alone. To delete them, use the bootloader's drive mode, as for any pack's folder.

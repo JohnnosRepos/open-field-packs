@@ -1,7 +1,7 @@
 {
   "about": "Up to four effects on an instrument or on the master, shown as a train of four wagons. The train is one more effect in a synth or drum sound's own list of effects (shift + T3) and in the master's (shift + T3 on the mixer), named train; on a sound that has it, T3 shows the train, and on the master the mixer's T3. On an amp sound the whole train plays after the amp. Presets of whole trains as files; an instrument that keeps its train; the sound's own LFO on any wagon. A tap on a wagon carrying another pack's effect opens that effect's own page for the wagon (on the master with open-field 0.27 or later); with an effect made for it, the wagon keeps that effect's own settings. Needs the base (base.pack 44 or later) and nothing else; works together with the LFOs when that pack is there. exports names the ten names its file offers other packs, in the order the file holds them, so the file comes out the same whatever packs are built beside it.",
   "name": "fx train",
-  "version": 33,
+  "version": 34,
   "interface": 3,
   "build": "build_p62_fx_train",
   "sources": [

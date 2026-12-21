@@ -525,13 +525,13 @@ extern "C" int op1f_chunks_service(int flush_only, int loop_a, int loop_b) {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// One undo step for several edits (version 22), for other packs: op1f_undo_join(1) before a run of lifts and drops,
+// One undo step for several edits (version 26), for other packs: op1f_undo_join(1) before a run of lifts and drops,
 // op1f_undo_join(0) after it. Between the two, the first take below takes its snapshot as ever and the others take
 // none: they make the room they ask for and mark the map dirty, so their edits join the step the first one began, on
 // tracks 1 to 8 alike. Undo then takes the whole run back at once. A pack declares the name weak, so that it still
-// loads without 8 tracks (or with a version before 22), and calls it from its own thread, not the audio thread; it
+// loads without 8 tracks (or with a version before 26), and calls it from its own thread, not the audio thread; it
 // answers 1. Copy Paste is the pack that asks for it: its copies, each a drop of the unit's own, undo as one.
-// Nothing of 8 tracks calls it: with no pack that asks, version 22 does what version 21 does.
+// Nothing of 8 tracks calls it: with no pack that asks, version 26 does what version 25 does.
 //
 // Each word has one writer, so no thread overwrites another's:
 //   join_asked       the pack's (op1f_undo_join): odd while a join is on, the run's number; even when off. Each on
@@ -592,7 +592,7 @@ extern "C" void op1f_snapshots_reset() {
     SNAPSHOT_COUNT = 1;
     for (u32 record = 0; record < MAX_SNAPSHOTS; ++record) ext_clear_record(record);
     op1f_sums_reset();                                               // K5: no chunk of tracks 5 to 8 is known any more
-    const u32 run = join_run();                                      // 22: a join still on ends with the snapshots
+    const u32 run = join_run();                                      // 26: a join still on ends with the snapshots
     if (run) {
         join_end_reset = run;
         STOCK_LOG(2, STORE_LOG_FILE, 19, "snapshots: reset with a join of undo steps still on: the join is ended");
@@ -616,7 +616,7 @@ static int drop_oldest_six() {                  // stock drop_oldest_snapshot 0x
     if (!STOCK_DROP_OLDEST()) return 0;         // refused at record 0: nothing changed
     STOCK_MEMMOVE(op1f_ext_records[0], op1f_ext_records[1], (MAX_SNAPSHOTS - 1) * sizeof(op1f_ext_records[0]));
     ++op1f_snapshots_dropped;
-    if (join_step >= 0) join_step = join_step - 1;   // 22: the records moved down one; the run's own given up: -1
+    if (join_step >= 0) join_step = join_step - 1;   // 26: the records moved down one; the run's own given up: -1
     return 1;
 }
 
@@ -726,6 +726,21 @@ extern "C" int op1f_diff_range(i32 other, i32* minimum, i32* maximum) {
 // marks the map dirty and the idle flush saves it) and printed by the service loop once recording has stopped,
 // with the count.
 
+//
+// R83 (8 tracks 24): a save that did not put the tape's tables on the disk is told to a base that has the part
+// (op1f_tape_unsaved, base 84 on): it says so on the screen and asks for the save again once the disk has room. Setting
+// the dirty byte alone does not bring one: stock's idle flush clears it after the save, whatever came of it. On a base
+// before it the tape is saved at its next change or when it is unloaded.
+
+#ifdef OP1F_HOST
+extern "C" void mock_tape_unsaved(int tape, int unsaved);
+#define TELL_UNSAVED(tape, unsaved) mock_tape_unsaved(tape, unsaved)
+#else
+extern "C" const u32 op1f_card_8_tracks[] asm("op1f_card_8_tracks");                           // 8 tracks/build_r4c_8_tracks_card.s
+extern "C" void __attribute__((weak)) op1f_tape_unsaved(const void* card, int place, int unsaved) asm("op1f_tape_unsaved");
+#define TELL_UNSAVED(tape, unsaved) do { if (&op1f_tape_unsaved != 0) op1f_tape_unsaved(op1f_card_8_tracks, tape, unsaved); } while (0)
+#endif
+
 extern "C" void op1f_save_block_map(int tape) asm("op1f_save_block_map");
 extern "C" void op1f_save_block_map(int tape) {
     if (tape < 0 || tape >= TAPES) {                                 // stock asserts here
@@ -743,12 +758,14 @@ extern "C" void op1f_save_block_map(int tape) {
     // K5: the sums of the chunks of tracks 5 to 8 go with them, when the sums in memory are this tape's.
     // The dirty byte is cleared before the tables and the sums are collected, where stock clears it after the file
     // is written: a mark another thread makes while the save runs (the command thread writes a part into a chunk,
-    // whose sum is then not known any more) is kept that way, and the next idle pass saves again. Cleared after,
-    // such a mark was lost and the file kept a sum that was behind its chunk.
+    // whose sum is then not known any more) outlives this function. Stock's idle flush, though, clears the byte itself
+    // behind the save it asked for: there the mark is lost all the same, and the tape's next change or its unload saves.
     MAP_DIRTY = 0;
     op1f_xmap_save_sums = op1f_sums_collect(tape, EXT_MAP(0), op1f_xmap_save_entry_sums, op1f_xmap_save_entry_flags);
-    if (!op1f_xmap_save(tape, (const u16*)record, EXT_MAP(0))) {
-        MAP_DIRTY = 1;                                               // not written: the dirty byte stays set, as in stock
+    int saved = op1f_xmap_save(tape, (const u16*)record, EXT_MAP(0));
+    TELL_UNSAVED(tape, !saved);
+    if (!saved) {
+        MAP_DIRTY = 1;                                               // not written: the dirty byte stays set, for a caller that does not clear it
         return;
     }
     if (!extended) return;

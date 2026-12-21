@@ -10,6 +10,9 @@
 // pixels, so two digits of the mixer's stand 48 pixels apart, as on its screen (the sizes were measured on copies of
 // the screen).
 //
+// Version 15: a level runs to 200, twice the signal; from 100 the number has three digits, drawn the same
+// way, and the width of its ink is answered, so that the page fits its black box and FULL to it.
+//
 // The rules of the pack's units (build_r41_levels.h): no `/` or `%` but by a power of two, no 64-bit arithmetic, no
 // float, no runtime call, nothing large on the stack.
 
@@ -119,17 +122,32 @@ static void strokes(void* canvas, int ox, int oy, const unsigned char* at, unsig
     }
 }
 
-// The number n (held to 0 to 99) in two digits, as the mixer shows it (8 is "08"), its ink's top-left at (x, y): 52
-// pixels tall, 90 wide (a 1 makes it narrower). From the frame function only, with its canvas.
-extern "C" void levels_paint_number(void* canvas, int x, int y, unsigned int n, unsigned int colour) {
+// The number n (held to 0 to LEVELS_MOST), as the mixer shows it, its ink's top-left at (x, y), 52 pixels tall: under
+// 100 in two digits (8 is "08"), 90 wide; version 15, from 100 in three ("100" 98 wide, "200" 138). A 1 is 2 wide, so a
+// number with one is narrower ("11" 10, "111" 18). Answers the ink's width: from x to its last column, that column in.
+// A canvas of 0 paints nothing and answers the width all the same, so that a page can measure the number before it
+// paints what stands behind it. From the frame function only, with its canvas.
+// One digit at x (painted only on a canvas); answers where the next one stands.
+static int digit_at(void* canvas, int x, int y, unsigned int digit, unsigned int colour) {
+    if (canvas != 0) strokes(canvas, x, y, STROKES + start[digit], colour);
+    return x + (digit == 1u ? (int)WIDE_ONE : (int)WIDE_DIGIT) + (int)GAP;
+}
+
+extern "C" int levels_paint_number(void* canvas, int x, int y, unsigned int n, unsigned int colour) {
     if (!ready) levels_digits_ready();
-    if (n > (unsigned int)LEVELS_FULL) n = LEVELS_FULL;
-    unsigned int tens = 0;
+    if (n > (unsigned int)LEVELS_MOST) n = LEVELS_MOST;
+    unsigned int hundreds = 0, tens = 0;
+    while (n >= 100u) {
+        n -= 100u;
+        ++hundreds;
+    }
     while (n >= 10u) {
         n -= 10u;
         ++tens;
     }
-    strokes(canvas, x, y, STROKES + start[tens], colour);
-    x += (tens == 1u ? (int)WIDE_ONE : (int)WIDE_DIGIT) + (int)GAP;
-    strokes(canvas, x, y, STROKES + start[n], colour);
+    int left = x;
+    if (hundreds != 0u) x = digit_at(canvas, x, y, hundreds, colour);
+    x = digit_at(canvas, x, y, tens, colour);
+    x = digit_at(canvas, x, y, n, colour);
+    return x - (int)GAP - left;
 }

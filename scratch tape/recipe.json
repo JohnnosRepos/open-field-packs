@@ -1,0 +1,54 @@
+{
+  "about": "A draft tape behind each tape: a tap of TAPE on the tape screen goes from a tape to its scratch, made empty at the first tap, and back. The base loads, makes, names, hides and deletes the tapes and keeps the undo steps of the one left (the names behind its mark op1f_tape_asks_1, base 84 or newer); this pack decides when. It asks for one setting (SHORTCUT, under PACKS: TAP or DOUBLE), one value kept in each tape's own file (the member scratch_tape: which tape a scratch belongs to) and 512 KiB of working memory for the undo steps. Every name of the base it calls for this is asked for weakly: on an older base it writes one line on the log and does nothing. Beside vtape it reads two of that pack's files, to know which of its tapes is loaded, and writes none. It changes no place of the firmware. Its source is written for OS 1.7.3 against open-field's base headers, with no 1.7.0 form.",
+  "name": "scratch tape",
+  "version": 1,
+  "interface": 1,
+  "build": "build_scratch_tape",
+  "sources": [
+    "scratch tape/scratch_tape.cpp",
+    "scratch tape/scratch_tape_card.s"
+  ],
+  "works_with": [],
+  "serves": [],
+  "exports": [],
+  "pictures": [],
+  "card": {
+    "level": 7,
+    "frame": "scratch_tape_frame",
+    "pick": null,
+    "pictures": false,
+    "input": "scratch_tape_input",
+    "asks": [
+      {
+        "kind": "options",
+        "name": "scratch_tape",
+        "changed": null,
+        "open": null,
+        "options": [
+          {
+            "name": "SHORTCUT",
+            "choices": ["TAP", "DOUBLE"],
+            "first": 0,
+            "category": "packs"
+          }
+        ]
+      },
+      {
+        "kind": "keeps",
+        "name": "scratch_tape",
+        "changed": "scratch_tape_changed",
+        "keys": [
+          {
+            "name": "scratch_tape",
+            "files": ["tape"]
+          }
+        ]
+      },
+      {"kind": "memory", "name": "undo", "bytes": 524288, "align": 32}
+    ]
+  },
+  "marks": [],
+  "named": true,
+  "sum": true,
+  "path": null
+}

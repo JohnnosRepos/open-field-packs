@@ -118,7 +118,7 @@ u16 op1f_ext_vu[EXT_TRACKS];
 
 // B3d (Build B's mixer unit): set while the mixer key is held on the mixer's levels page; the screen's value
 // sources, the knobs and shift + track key then address tracks 5-8. Cleared on the key's release and by the
-// frame hook when the mode is no longer the mixer.
+// frame hook when the mode is no longer the mixer. Offered to other packs, which read it and never write it.
 extern "C" volatile unsigned char op1f_mixer_page asm("op1f_mixer_page");
 volatile unsigned char op1f_mixer_page;
 

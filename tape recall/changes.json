@@ -1,6 +1,25 @@
 {
   "changes": [
     {
+      "version": 9,
+      "date": "2026-12-20",
+      "items": [
+        "Works with the new pack scratch tape: switch between a tape and its scratch, and your sounds and master settings stay as they are.",
+        "What you change while you're on a scratch, a sound, the master EQ or the tape speed, is kept with its tape.",
+        "Both need open-field 0.55. With an older one, tape recall works as version 8 did."
+      ]
+    },
+    {
+      "version": 8,
+      "date": "2026-12-19",
+      "items": [
+        "Fixes lost sounds if you also use vtape. Version 7 could delete the sounds of vtape's other tapes when the unit started. If you run both, update now.",
+        "It checked the unit's eight tapes only, so any other tape looked deleted. Now it also looks for tapes that other packs keep on the unit.",
+        "If a file can't be read, nothing is cleared at that start.",
+        "Sounds already deleted by version 7 can't be brought back. Your tape recordings were never touched."
+      ]
+    },
+    {
       "version": 7,
       "date": "2026-12-15",
       "items": [

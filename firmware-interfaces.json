@@ -79,6 +79,30 @@
    "what": "The size of the file at a path, in bytes; -1 when there is no such file. It writes nothing into the log, so it is the way to ask whether a file is there.",
    "thread": "Not the audio thread. Ours: the main thread at the start, the display thread, the disk mode's thread."
   },
+  "0x8fc8a9d8": {
+   "name": "file_open",
+   "group": "files",
+   "what": "Opens a file. `mode` is a text as C's `fopen` takes it; our code hands over the firmware's own text for reading, `rb`, which stands at `0x848daec0`. Gives back a descriptor, a small number that may be 0. A negative number means the open failed, and the function has then written a line into the log itself.",
+   "thread": "Not the audio thread. Ours: the main thread at the start and when a screen is made, and the display thread."
+  },
+  "0x8fc8a9a8": {
+   "name": "file_read",
+   "group": "files",
+   "what": "Reads `count` items of `size` bytes into the buffer. Gives back the number of items read. The descriptor is the fourth argument, so it travels on the stack.",
+   "thread": "As `file_open`."
+  },
+  "0x8fc8a994": {
+   "name": "file_close",
+   "group": "files",
+   "what": "Closes a file opened with `file_open`.",
+   "thread": "As `file_open`."
+  },
+  "0x8c0a3630": {
+   "name": "file_seek",
+   "group": "files",
+   "what": "Goes to a place in a file opened with `file_open`. The offset is 64 bits wide and is handed over as two words, the low one first. `from`: 0 counts from the file's start, 1 from the present place, 2 from the file's end. Gives back the low word of the new place.",
+   "thread": "As `file_open`."
+  },
   "0x8fc22180": {
    "name": "fopen",
    "group": "files",
@@ -114,6 +138,30 @@
    "group": "files",
    "what": "A number for when the file was last written; 0 when there is no such file. Our code only compares two such numbers: of two files, the one written later never has the smaller number. What the number counts in has not been established.",
    "thread": "Not the audio thread."
+  },
+  "0x8fcbefb4": {
+   "name": "file_remove",
+   "group": "files",
+   "what": "Removes the file at a path. Gives back 0 when the file is gone.",
+   "thread": "Ours: the thread that saves a tape."
+  },
+  "0x8c051e28": {
+   "name": "dir_open",
+   "group": "files",
+   "what": "Opens a folder to list it. The path has no slash at its end. Gives back a handle, or 0 when the folder cannot be opened.",
+   "thread": "Not the audio thread. Ours: the main thread at the start, the disk mode's thread."
+  },
+  "0x8c0a4bd0": {
+   "name": "dir_next",
+   "group": "files",
+   "what": "The next entry of a folder opened with `dir_open`, or 0 at the end. The entry's name is the text that starts 11 bytes into what comes back. Do not count on the order of the entries: our code sorts the names itself.",
+   "thread": "As `dir_open`."
+  },
+  "0x8c0a57d4": {
+   "name": "dir_close",
+   "group": "files",
+   "what": "Closes a folder opened with `dir_open`.",
+   "thread": "As `dir_open`."
   },
   "0x8c085ba8": {
    "name": "json_ctor",
@@ -300,6 +348,12 @@
    "group": "files",
    "what": "The third family's rename (the firmware's file class, `open` below), not the second family's `rename` above. Gives a file another path, over a file that is there already: `from` and `to` are paths as `file_size` takes them. Both must be counted from the top of the disk or both begin with a slash: one of each stops the unit. Not 0 when the rename was made.",
    "thread": "Not the audio thread. Ours: the display thread, the main task when it handles a SysEx message."
+  },
+  "0x8c052054": {
+   "name": "is_folder",
+   "group": "files",
+   "what": "Not 0 when the path opens as a folder, written without a slash at its end. It opens the folder and closes it again.",
+   "thread": "As `rename`."
   },
   "0x8fcba988": {
    "name": "open",

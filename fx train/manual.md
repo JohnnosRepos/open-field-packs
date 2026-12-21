@@ -67,6 +67,8 @@ Turn onto an effect that won't fit and the knob stops on it anyway: its name sho
 
 > With open-field 0.51 or later, if an effect starts taking more while you play and the unit runs out of time, open-field switches off what overloads it, with a red box of its own, and the **PERFS** page says what it switched off. fx train doesn't switch wagons off itself.
 
+> With open-field 0.56 or later, when that's another pack's effect on a wagon, only that wagon goes off, and fx train uncouples it as a hold would, saved that way. Hold its knob to couple it again: the effect gets another go, if there's room for it. Or press `orange` on **PERFS** where it says PRESS: BACK ON on the line of that effect's pack, and the wagon couples again by itself, as long as you're still on that sound with that effect on it. On a sound, the wagon under the lamp goes off with the unit's own effect switch, and switching that back on couples it again. Wagons with the unit's own effects aren't touched.
+
 ## Auto gain
 
 hold `T3` + turn
@@ -128,6 +130,12 @@ On the stock LFO page, the FX destination knob steps through the train's wagons 
 - Without the pack, a sound that was on train plays the effect that was under the lamp, as it was saved, and so does the master. A master with another pack's effect under the lamp plays with no effect there. Your saved trains stay on the disk.
 - Sounds you set up with an older fx train, with two or more wagons coupled, come back on train by themselves a moment after they load, everything as you saved it. A sound with one wagon loads as that plain effect.
 - fx train needs open-field 0.26 or later. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. A tap on a master's wagon carrying another pack's effect needs 0.27. Open-field 0.31 takes up to 128 effects from other packs in all, older releases 16.
+
+## Version 34
+
+With open-field 0.56 or later, a wagon whose effect from another pack open-field switches off for lack of time goes off alone: fx train uncouples it as a hold would, and the rest of the train plays on. A hold couples it again and gives the effect another go, and PRESS: BACK ON on **PERFS**, on the line of that effect's pack, couples it again too while you're still on that sound. On 0.55 or older, 34 is 33 exactly.
+
+To go back, copy fx train 33 over it: [its file is at commit `37f966f`](https://raw.githubusercontent.com/LaP0573/open-field-packs/37f966fa149be9d2ad565749a68f719f1415d5f4/fx%20train.pack).
 
 ## Version 33
 

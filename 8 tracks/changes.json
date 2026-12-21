@@ -1,10 +1,34 @@
 {
   "changes": [
     {
-      "version": 22,
-      "date": "2026-12-16",
+      "version": 26,
+      "date": "2026-12-21",
       "items": [
-        "Other packs can make several lifts and drops undo as one step, on all eight tracks."
+        "Other packs can make several lifts and drops undo as one step, on all eight tracks. Copy+Paste uses it, so a paste of many copies comes back with one press of undo."
+      ]
+    },
+    {
+      "version": 25,
+      "date": "2026-12-21",
+      "items": [
+        "Other packs can raise a tape track above the level it was recorded at, up to four times its signal, on all eight tracks. Tape automation 15 uses it for its levels above 100.",
+        "On its own nothing changes: with no pack using it, 25 plays exactly like 24."
+      ]
+    },
+    {
+      "version": 24,
+      "date": "2026-12-20",
+      "items": [
+        "A full disk no longer empties a tape: a save that didn't go through whole never replaces the last good one.",
+        "With open-field 0.55 a red notice says DISK FULL: TAPE NOT SAVED. Delete a sound on the unit with that tape still loaded and it's saved by itself. Don't use disk mode.",
+        "With the new pack scratch tape, undo on tracks 5 to 8 still works after you switch to the scratch and back. This needs open-field 0.55."
+      ]
+    },
+    {
+      "version": 22,
+      "date": "2026-12-17",
+      "items": [
+        "Other packs can put effects on each tape track, tracks 5 to 8 included, while the tape moves."
       ]
     },
     {
