@@ -115,6 +115,13 @@
 // the one decision (state.paint_held, step 6). Nothing else changed: the knobs act at once as before, the notches,
 // the keeping, the lines, the popup's rule, the view's pixels.
 //
+// Version 15: a level runs from 0 to LEVELS_MOST (200, twice the signal), LEVELS_RECORDED (100) the track
+// as recorded, where up to 14 the top was 99, the track as recorded. The red knob and the ride hold a level to 0 to
+// 200, by the same turns as before; the level view puts 200 at row 36 and 0 at row 135 as 99 and 0 were (about two
+// levels a row) and dots a guide at 100's row, 85; the number has three digits from 100, its black box grows to fit
+// them and FULL stands 8 pixels right of them (never past the head's line at column 240). op1f_tape_auto_page says
+// the scale in two members after version 13's (interface 3). Nothing else changed.
+//
 // Written straight for OS 1.7.3. No floats (the tempo's float and the screen's two are read as their bits), nothing
 // divided but by a power of two, no 64-bit arithmetic, no call of a runtime.
 
@@ -176,13 +183,25 @@ enum { SIGN_X = 376, SIGN_Y = 25 };                    // version 10: NEEDS BASE
                                                        // above the guide dots of row 34 (the level line runs from row
                                                        // 36 down) and right of the head's line
 static const char NEEDS_TEXT[] = "NEEDS BASE 56";
+// Version 15: in the same row, its right edge at column 452 as NEEDS_TEXT's: 15 characters, 89 x 7 pixels from column
+// 364, shown while the number is above 100 and the join taken is an elder one, which cannot raise a track
+// (LEVELS_JOIN_EIGHT, LEVELS_JOIN_BASE).
+static const char CAPPED_TEXT[] = "HEARD UP TO 100";
+enum { CAPPED_X = 364 };
 // Version 5: the black boxes behind the number (two digits at 48 and 96, 42 x 52 each: columns 48 to 137, rows 70 to
 // 121), its fade's text (the base's letters at size 2, 8 at most: columns 48 to 141, rows 132 to 145) and FULL
 // (columns 146 to 191, rows 108 to 121), each 4 pixels wider all round; the fade's box ends with the view, at row 147.
 // Version 6: the number's box from the view's left edge (column 40), where the line left a stub of 4 columns.
+// Version 15: from 100 the number has three digits ("100" 98 wide, "200" 138), measured before its box is painted
+// (levels_paint_number with no canvas). The number's box reaches BOX_MARGIN past its ink, never less far than up to
+// 14 (column 145, which the fade's text needs); FULL stands FULL_GAP right of the ink, never left of column 146, its
+// box BOX_MARGIN wider all round but never past the head's line at HEAD_X: for "200", FULL at columns 194 to 239 and
+// its box 190 to 239 (no margin on its right), right of the number's box (40 to 189). A number of 90 columns or less
+// ("08", "99", "111") is placed as 90: every number under 100 as up to 14, to the pixel.
+enum { NUMBER_X = 48, NUMBER_Y = 70, NUMBER_LEAST = 90, BOX_MARGIN = 4, FULL_GAP = 8 };
 enum { NUMBER_BOX_X = VIEW_LEFT, NUMBER_BOX_Y = 66, NUMBER_BOX_W = 146 - VIEW_LEFT, NUMBER_BOX_BOTTOM = 126,
        FADE_BOX_BOTTOM = 148 };
-enum { FULL_BOX_X = 142, FULL_BOX_Y = 104, FULL_BOX_W = 54, FULL_BOX_H = 22 };
+enum { FULL_Y = 108, FULL_BOX_Y = 104, FULL_BOX_W = 54, FULL_BOX_H = 22 };
 // Version 12: the view's black box from row 19 (21 but its top's two strips) down to VIEW_BOTTOM (the first row not
 // painted), or to the row above the ruler said on base 61 when that lies lower (view_bottom); the head's line from row
 // HEAD_TOP. VIEW_BYTES_RULER: a record that holds the ruler (base 61's 64 bytes).
@@ -336,7 +355,8 @@ extern "C" int levels_input(const Op1fInput* e) {
         i32 n = d >= 0 ? (d >> DETENT_SHIFT) : -((-d) >> DETENT_SHIFT);
         blue_used = blue_used + (n << DETENT_SHIFT);
         u32 moving = TRANSPORT, track = TRACK_WORD & 7u, joined = state.joined;
-        u32 here = track < 4u || joined == (u32)LEVELS_JOIN_EIGHT || joined == (u32)LEVELS_JOIN_EIGHT_FULL ? 1u : 0u;
+        u32 here = track < 4u || joined == (u32)LEVELS_JOIN_EIGHT || joined == (u32)LEVELS_JOIN_EIGHT_FULL
+                   || joined == (u32)LEVELS_JOIN_EIGHT4 || joined == (u32)LEVELS_JOIN_EIGHT4_FULL ? 1u : 0u;
         if (n == 0 || moving == (u32)TRANSPORT_SCRUB || !here) return 1;
         i32 place = PLACE64;
         u32 head = place < 0 ? 0u : (u32)place >> 6;
@@ -569,9 +589,9 @@ static void read_view() {
 }
 
 // Version 10: 8 tracks is on the unit when its join's name is offered (the join answered joined or full): only then do
-// tracks 5 to 8 exist.
+// tracks 5 to 8 exist. Version 15: either of its two joins (LEVELS_JOIN_IS_EIGHT).
 static u32 eight_tracks() {
-    return state.joined == (u32)LEVELS_JOIN_EIGHT || state.joined == (u32)LEVELS_JOIN_EIGHT_FULL ? 1u : 0u;
+    return LEVELS_JOIN_IS_EIGHT(state.joined) ? 1u : 0u;
 }
 
 // Version 7: the rows of a track's marks on the tape screen: answers how many and sets *top to the first, 0 when the
@@ -646,9 +666,14 @@ static u32 frame_of(int column, u32 head) {
     return off > head ? 0u : head - off;
 }
 
-// A level x 256 as the row of the level view: 99 at row 36, 0 at row 135.
+// A level x 256 as the row of the level view: LEVELS_MOST (200) at row 36, 0 at row 135, LEVELS_RECORDED (100) at row
+// 85. Version 15: 99 rows for 51,200 (up to 14 a row a level, 99 at row 36), so about two levels a row: the level x 256
+// times 99 / 51,200, rounded, as a product and a shift (ROW_SCALE = 99 x 2^25 / 51,200 = 64,880.6, taken up so that
+// 51,200 gives 99 exactly; under 2^32 for every level held to LEVELS_MOST x 256).
+enum { ROW_SCALE = 64881, ROW_SHIFT = 25 };
 static int level_row(u32 level8) {
-    return LEVEL_BASE - (int)((level8 + 128u) >> 8);
+    if (level8 > (u32)LEVELS_MOST << 8) level8 = (u32)LEVELS_MOST << 8;
+    return LEVEL_BASE - (int)((level8 * (u32)ROW_SCALE + (1u << (ROW_SHIFT - 1))) >> ROW_SHIFT);
 }
 
 // Whole detents not yet used of a running total of turns, the remainder left for later.
@@ -741,7 +766,7 @@ static u32 shape_mark(u32 track, u32 head, i32 red, i32 grey, u32 clicks) {
             i32 level = (i32)m->level + ((red >= 2 || red <= -2) ? red * 4 : red);
             i32 step = (i32)m->step + grey;
             if (level < 0) level = 0;
-            if (level > LEVELS_FULL) level = LEVELS_FULL;
+            if (level > LEVELS_MOST) level = LEVELS_MOST;
             if (step < 0) step = 0;
             if (step > LEVELS_STEPS - 1) step = LEVELS_STEPS - 1;
             levels_set(table, index, level, step);
@@ -765,7 +790,7 @@ static u32 shape_mark(u32 track, u32 head, i32 red, i32 grey, u32 clicks) {
 //     nothing (let_go);
 //   * a turn changes the level of the mark in hand while the head is within its gap, so the sound follows the knob at
 //     once; past the gap it puts a new mark at the head (its tick, never after the head), faded over its gap, so the
-//     line glides; a turn that leaves the level where it was (held at 0 or 99) puts nothing;
+//     line glides; a turn that leaves the level where it was (held at 0 or LEVELS_MOST) puts nothing;
 //   * the gap grows as the table fills (ride_step); at RIDE_MOST marks no new mark is put (FULL on the screen, one
 //     line), the mark in hand may still change.
 // The grey knob and the red clicks are let go in a ride frame (levels_frame takes them and hands them to nothing): a
@@ -825,7 +850,7 @@ static u32 ride(u32 track, u32 head, u32 ahead, i32 red, u32 jump) {
         i32 from = index >= 0 ? (i32)cur->marks[index].level : (i32)((levels_level8(cur, (int)track, head) + 128u) >> 8);
         i32 level = from + ((red >= 2 || red <= -2) ? red * 4 : red);
         if (level < 0) level = 0;
-        if (level > LEVELS_FULL) level = LEVELS_FULL;
+        if (level > LEVELS_MOST) level = LEVELS_MOST;
         if (level != from) {
             const LevelsMark* m = index >= 0 ? &cur->marks[index] : 0;
             if (m != 0 && head >= m->at && head - m->at < m->fade) {
@@ -988,8 +1013,10 @@ static void paint_view(void* canvas, const LevelsTable* live, u32 track, u32 hea
     op1f_paint_box(canvas, 40, VIEW_TOP, 416, view.bottom - VIEW_TOP, BLACK);
     op1f_paint_box(canvas, 40, 19, 145, 2, BLACK);
     op1f_paint_box(canvas, 296, 19, 160, 2, BLACK);
-    for (int x = VIEW_LEFT; x <= VIEW_RIGHT; x += 4) {
+    int recorded = level_row((u32)LEVELS_RECORDED << 8);   // version 15: a guide at the track as recorded (row 85),
+    for (int x = VIEW_LEFT; x <= VIEW_RIGHT; x += 4) {    // under the level line, which covers it
         op1f_paint_box(canvas, x, 34, 1, 1, GUIDE);
+        op1f_paint_box(canvas, x, recorded, 1, 1, GUIDE);
         op1f_paint_box(canvas, x, 137, 1, 1, GUIDE);
     }
     // Version 7: the head where the view says, its line and square only inside the level view.
@@ -1038,18 +1065,31 @@ static void paint_view(void* canvas, const LevelsTable* live, u32 track, u32 hea
     // Version 5: the number, its fade and FULL on black boxes painted over the line and the squares, a margin of 4
     // round the digits and the letters, so that they read at every level; the head's square and the line right of
     // the number are outside them. Version 12: the clear armed on this track, CLEAR? in the fade's place, on its box.
-    op1f_paint_box(canvas, NUMBER_BOX_X, NUMBER_BOX_Y, NUMBER_BOX_W, r.index >= 0 || r.clear ? FADE_BOX_BOTTOM - NUMBER_BOX_Y
+    // Version 15: the number measured first (no canvas: nothing painted), the boxes and FULL placed by its width.
+    int wide = levels_paint_number(0, NUMBER_X, NUMBER_Y, r.number, colour);
+    if (wide < NUMBER_LEAST) wide = NUMBER_LEAST;
+    int box_w = NUMBER_X + wide + BOX_MARGIN - NUMBER_BOX_X;
+    if (box_w < NUMBER_BOX_W) box_w = NUMBER_BOX_W;
+    int full_x = NUMBER_X + wide + FULL_GAP, full_box_x = full_x - BOX_MARGIN;
+    int full_box_w = HEAD_X - full_box_x < FULL_BOX_W ? HEAD_X - full_box_x : FULL_BOX_W;
+    op1f_paint_box(canvas, NUMBER_BOX_X, NUMBER_BOX_Y, box_w, r.index >= 0 || r.clear ? FADE_BOX_BOTTOM - NUMBER_BOX_Y
                    : NUMBER_BOX_BOTTOM - NUMBER_BOX_Y, BLACK);
-    if (r.full) op1f_paint_box(canvas, FULL_BOX_X, FULL_BOX_Y, FULL_BOX_W, FULL_BOX_H, BLACK);
-    // The number in the stock mixer's thin digits (build_r41_levels_digits.cpp: two digits, 90 x 52 pixels).
-    levels_paint_number(canvas, 48, 70, r.number, colour);
-    if (r.full) op1f_paint_text(canvas, 146, 108, "FULL", WHITE, 2);
+    if (r.full) op1f_paint_box(canvas, full_box_x, FULL_BOX_Y, full_box_w, FULL_BOX_H, BLACK);
+    // The number in the stock mixer's thin digits (build_r41_levels_digits.cpp: 52 pixels tall, two digits under 100,
+    // three from 100).
+    levels_paint_number(canvas, NUMBER_X, NUMBER_Y, r.number, colour);
+    if (r.full) op1f_paint_text(canvas, full_x, FULL_Y, "FULL", WHITE, 2);
     if (r.clear) op1f_paint_text(canvas, 48, 132, CLEAR_TEXT, colour, 2);
     else if (r.fade >= 0) op1f_paint_text(canvas, 48, 132, FADE_TEXT[r.fade], colour, 2);
 
     // Version 4: not joined, the marks change no sound; a small sign says what is needed. Version 10: only when neither
     // join is offered (a full list has its line at the first frame, no sign).
     if (state.joined == (u32)LEVELS_JOIN_NONE) op1f_paint_text(canvas, SIGN_X, SIGN_Y, NEEDS_TEXT, WHITE, 1);
+    // Version 15: joined to an elder join, which cannot raise a track, and the number above 100: what is heard stops at
+    // 100. Not for a full list (nothing is heard there; its line said so at the first frame).
+    else if ((state.joined == (u32)LEVELS_JOIN_EIGHT || state.joined == (u32)LEVELS_JOIN_BASE)
+             && r.number > (u32)LEVELS_RECORDED)
+        op1f_paint_text(canvas, CAPPED_X, SIGN_Y, CAPPED_TEXT, WHITE, 1);
 }
 
 // A mark's notch on its lane, nine rows on the lane's centre row. Upright (lean 0): two columns, x and x + 1. Since
@@ -1148,14 +1188,24 @@ extern "C" void levels_frame(const Op1fFrame* now) {
     read_view();                                       // version 7: the tape view of this frame, before any placing
     if (!state.started) {
         state.started = 1;
-        if (TAPE_VIEW_NOW != 0) op1f_log(3, LOG_FILE, 1, "levels: ready, version 14, placing by the base's tape view");
-        else op1f_log(3, LOG_FILE, 1, "levels: ready, version 14, placing on the stock tape screen");
+        if (TAPE_VIEW_NOW != 0) op1f_log(3, LOG_FILE, 1, "levels: ready, version 15, placing by the base's tape view");
+        else op1f_log(3, LOG_FILE, 1, "levels: ready, version 15, placing on the stock tape screen");
         // Version 4: the sound through 8 tracks 16's join, asked once (build_r41_levels_sound.cpp); version 10: without
         // 8 tracks through base 56's, which takes the pack's own card, the answer saying which, one line for each answer.
+        // Version 15: first the joins that can raise a track (gain4), their own lines.
         state.joined = levels_sound_join(&op1f_card_levels);
-        if (state.joined == (u32)LEVELS_JOIN_EIGHT) op1f_log(3, LOG_FILE, 9, "levels: joined 8 tracks' track gains");
+        if (state.joined == (u32)LEVELS_JOIN_EIGHT4)
+            op1f_log(3, LOG_FILE, 17, "levels: joined 8 tracks' track gains up to 4x: levels to 200 heard");
+        else if (state.joined == (u32)LEVELS_JOIN_BASE4)
+            op1f_log(3, LOG_FILE, 18, "levels: joined the base's tape gains up to 4x (tracks 1 to 4): levels to 200 heard");
+        else if (state.joined == (u32)LEVELS_JOIN_EIGHT4_FULL)
+            op1f_log(3, LOG_FILE, 19, "levels: 8 tracks' list of track gains up to 4x is full: the marks are kept but change no sound");
+        else if (state.joined == (u32)LEVELS_JOIN_BASE4_FULL)
+            op1f_log(3, LOG_FILE, 20, "levels: the base's list of tape gains up to 4x is full: the marks are kept but change no sound");
+        else if (state.joined == (u32)LEVELS_JOIN_EIGHT)
+            op1f_log(3, LOG_FILE, 9, "levels: joined 8 tracks' track gains (a level above 100 heard as 100)");
         else if (state.joined == (u32)LEVELS_JOIN_BASE)
-            op1f_log(3, LOG_FILE, 11, "levels: joined the base's tape gains (tracks 1 to 4)");
+            op1f_log(3, LOG_FILE, 11, "levels: joined the base's tape gains (tracks 1 to 4; a level above 100 heard as 100)");
         else if (state.joined == (u32)LEVELS_JOIN_EIGHT_FULL)
             op1f_log(3, LOG_FILE, 12, "levels: 8 tracks' list of track gains is full: the marks are kept but change no sound");
         else if (state.joined == (u32)LEVELS_JOIN_BASE_FULL)
@@ -1317,8 +1367,9 @@ static_assert(sizeof(Op1fTapeAutoMark) == 16 && sizeof(LevelsMark) == 16 &&
               OP1F_PLACE_IN(Op1fTapeAutoMark, step) == OP1F_PLACE_IN(LevelsMark, step) &&
               OP1F_PLACE_IN(Op1fTapeAutoMark, spare) == OP1F_PLACE_IN(LevelsMark, spare),
               "a mark handed out is laid out as the table's");
-static_assert(sizeof(Op1fTapeAutoPage) == 56 && OP1F_PLACE_IN(Op1fTapeAutoPage, needs) == 52,
-              "version 13's page is 56 bytes, fourteen words");
+static_assert(sizeof(Op1fTapeAutoPage) == 64 && OP1F_PLACE_IN(Op1fTapeAutoPage, needs) == 52 &&
+              OP1F_PLACE_IN(Op1fTapeAutoPage, recorded) == 56 && OP1F_PLACE_IN(Op1fTapeAutoPage, most) == 60,
+              "version 13's page, fourteen words, then version 15's two: 64 bytes");
 
 // The page as levels_frame left it: the tape view read anew first (read_view, which writes `view` alone), so that what
 // a pack said of the view in its frame function counts here and in op1f_tape_auto_column after it, as in levels_late;
@@ -1357,6 +1408,8 @@ extern "C" unsigned int op1f_tape_auto_page(Op1fTapeAutoPage* page) {
     mine.head = state.paint_head;
     mine.reach = view.near;
     mine.needs = state.started && state.joined == (u32)LEVELS_JOIN_NONE ? 1u : 0u;
+    mine.recorded = LEVELS_RECORDED;                   // version 15: the scale
+    mine.most = LEVELS_MOST;
     const unsigned char* from = (const unsigned char*)&mine;
     volatile unsigned char* to = (volatile unsigned char*)page;
     for (u32 i = 0; i < room; ++i) to[i] = from[i];

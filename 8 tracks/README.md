@@ -41,6 +41,27 @@ One thing to watch: if you record on that tape without the pack, the firmware ma
 
 MIDI control of tracks 5 to 8 (channels 5 to 8 should set their level, pan and mute), and the cassette and mini-disc tape styles with eight tracks. Importing a file onto `track_5.wav` to `track_8.wav` in disk mode is not supported: don't.
 
+## Version 25
+
+Version 25 changes nothing you hear on its own. It lets another pack turn a tape track up past the level it was recorded at, up to four times its signal, on any of the eight tracks. Tape automation 15 uses it for its levels above 100: with an older 8 tracks they play as 100. If none of your packs uses it, 25 plays exactly like 24.
+
+Version 25 has run in an emulator of the unit on open-field 0.55 with tape automation 15. A level of 200 played 6.0 dB louder on track 1 and on track 5, and a fade from 100 to 200 had no click. There were no faults in the log. It hasn't been on a unit yet.
+
+To go back, copy 8 tracks 24 over it: [its file is at commit `c61f66f`](https://github.com/LaP0573/open-field-packs/raw/c61f66feabcc65b0d99321f4435c1aaafbced5c1/8%20tracks.pack).
+
+### For other packs: a track above its recorded level
+
+`op1f_track_gain_join` only turns tracks down. `op1f_track_gain4_join(fn)` takes gains up to four times, so a pack can raise a track above the level it was recorded at.
+
+- Declare it weak and call it the way you call `op1f_track_gain_join`: once, from any thread but the audio thread, with a function of your own. It answers 1 when `fn` is on the list, 0 when `fn` is 0 or the list is full (8 functions). There's no leave. Give your function to one of the two lists, never both: to this one where 8 tracks offers it (the name isn't 0), else to `op1f_track_gain_join`.
+- 8 tracks calls `fn(gains)` on the audio thread once every block of 64 samples while the tape moves. `gains[0]` to `gains[7]` are tracks 1 to 8, each `0x20000000` (1.0, the track as recorded) when `fn` is called. Write the gain you want for this block, from 0 (silent) to `0x7FFFFFFF` (just under four times); below 0 counts as 0. The rules of `op1f_track_gain_join` hold in `fn`: nothing that waits, no log, no float, no division.
+- 8 tracks multiplies every function's gains together, then with those of `op1f_track_gain_join`, into one gain per track. Above 1.0 it raises the track after its volume, pan, mute and solo: tracks 1 to 4 where the tape is read, tracks 5 to 8 in the mixer, saturating at full scale and ramped from block to block, so a change doesn't click.
+- It changes what you hear, and what the album records, never what's on the tape.
+- Other packs can read each track's whole gain in `op1f_track_gain4[0..7]`, in the same form.
+- With nothing joined, every sample is 24's, bit for bit. `op1f_track_gain_join` works as before.
+
+The whole contract is the comment at the top of `build_r44_track_gains.cpp`.
+
 ## Version 24
 
 Version 24 does two things. It keeps your tapes whole on a full disk, as described above: before, 8 tracks put a save cut short in the place of the good one, and the tape could come back empty. And with scratch tape it keeps the undo steps of tracks 5 to 8 while you're on the other side, so undo and redo work on all eight tracks after you switch back. That second part needs open-field 0.55. There was no public version 23.

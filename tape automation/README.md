@@ -12,10 +12,12 @@ A level for each tape track that changes along the tape. You put marks on a trac
 | Knob | Turn | Press |
 | --- | --- | --- |
 | blue | jumps the head to the track's next mark, or turned back, to the one before | |
-| red | the level at the head, 0 to 99 (0 is silence, 99 the track's own level in the mixer). Changes the mark at the head, or puts a new one there | takes the mark at the head away. With shift held: clears every mark of the track (press twice) |
+| red | the level at the head, 0 to 200 (0 is silence, 100 the track's own level in the mixer, 200 twice its signal). Changes the mark at the head, or puts a new one there | takes the mark at the head away. With shift held: clears every mark of the track (press twice) |
 | grey | how long the change takes: CUT, 1/4 beat, 1/2 beat, 1 beat, 2 beats, 1 bar, 2, 4, 8 or 16 bars, at the tape's tempo | |
 
 A quick turn of red moves the level in steps of four.
+
+Above 100 the track plays louder than you recorded it, up to twice its signal at 200 (+6 dB), for a part that went down too quiet. The level line has 200 at the top and a dotted line at 100.
 
 ## Jump and clear
 
@@ -37,6 +39,8 @@ With the tape key up, each mark is a small notch on its track's lane. It leans t
 - A mark that starts while the one before it is still changing starts from where that one got to, so the level never jumps.
 - A tape holds up to 128 marks, all its tracks together. A ride stops adding them at 120 and shows FULL beside the number.
 - On its own it covers tracks 1 to 4, and all eight with 8 tracks 17 or newer. With an older 8 tracks it covers tracks 1 to 4 only, until you update 8 tracks. Without 8 tracks it needs base 56 or newer to change the sound: on an older base the marks are still set and kept, but the sound stays as it is, and the held view says NEEDS BASE 56 at the top right.
+- A level above 100 is heard with 8 tracks 25 or newer, on all eight tracks. With an older 8 tracks, or without 8 tracks, it plays as 100, and the held view says HEARD UP TO 100 at the top right while the number is above 100.
+- **Going back to 14.** As long as every level on a tape is 100 or lower, and none is 99, the tape is kept exactly as 14 keeps it, so 14 reads it as before. A tape with a level above 100, or at 99, keeps its levels in a new form that 14 can't read (99 is now just under the track as recorded, which 14 has no way to say). **With 14 that tape shows no marks, and putting one on it there loses all of its levels.**
 - Take 8 tracks off and the marks on tracks 5 to 8 stay with the tape: they are not shown and not heard, and they come back when 8 tracks does. They still count toward the 128, and toward the ride's 120, so FULL can come up with fewer marks on the screen than that.
 - It runs alongside sidechain: a track can be ducked and follow its marks at once.
 - With 8 tracks, holding tape and turning blue jumps between marks. On its own, 8 tracks uses that turn for the selected track's volume, so set the volume in the mixer instead. Holding tape and turning ochre still sets the pan.
@@ -48,6 +52,8 @@ With the tape key up, each mark is a small notch on its track's lane. It leans t
 
 If your pack redraws the tape screen, it can draw the level page in its own style instead of having tape automation's page cut across it. Copy [`build_r41_levels_exports.h`](build_r41_levels_exports.h) into your pack and include it. It declares four names, all taken weak, so your pack still loads without tape automation, or beside 12 and older. Check a name isn't 0 before you call it, and set `page.bytes` to `sizeof page` first.
 
+Since 15 the interface is 3. A level runs from 0 to 200, 100 the track as recorded, where 13 and 14 ran from 0 to 99 with 99 as recorded. The page has two more members after `needs`: `recorded` (100) and `most` (200). Take the header again so your page has room for its 64 bytes. If `page.bytes` comes back under 64, it's 13 or 14 answering, on their old scale. The marks from `op1f_tape_auto_marks` run to 200 the same way.
+
 | Name | What it gives you |
 | --- | --- |
 | `op1f_tape_auto_page(&page)` | What the page shows in this frame, and 1 while it's up (since 14, from half a second into the hold, or from a turn of blue, grey or red or a press of red): the selected track, the big number, the fade under it (0 is CUT, -1 none), CLEAR?, FULL, a ride, the level where the head crosses the line, and which mark the number is of. |
@@ -56,6 +62,18 @@ If your pack redraws the tape screen, it can draw the level page in its own styl
 | `op1f_tape_auto_draw(what, now->frame)` | Tells tape automation you draw the level page (`OP1F_TAPE_AUTO_PAGE`), the marks' notches on the tracks (`OP1F_TAPE_AUTO_NOTCHES`), or both, in this frame, so it leaves its own out. |
 
 Call them from your frame function or a late function. Say `op1f_tape_auto_draw` in every frame you draw. Said from your frame function on open-field 0.40 or newer, it keeps tape automation's own drawing out of that very frame; on older open-field, or said from a late function, it's a frame late both ways: the first frame still shows tape automation's under your paint, and the frame after your last saying still leaves its own out. Only the drawing moves to you; the knobs, the marks and the sound stay tape automation's. The marks come in tape frames (44,100 a second from the tape's start) rather than screen columns, because your theme may lay the tape out at its own scale; `op1f_tape_auto_column` gives you the column tape automation would use. Don't list tape automation in your recipe's `works_with`: the weak names are all you need, and an interface number there would keep your pack from loading beside another version. The comments in the header are the whole contract.
+
+## Version 15
+
+Levels now go up to 200. 100 is the track as you recorded it, and 200 is twice its signal, 6 dB louder, so you can bring up a part that went down too quiet. Below 100 a level plays as before, just 0.17 dB quieter. Marks you set at 99 with an older version, the track's own level then, now show 100. The level page has 200 at the top and a dotted line at 100, and the number takes three digits.
+
+To hear a level above 100 you need 8 tracks 25 or newer. With an older 8 tracks, or without 8 tracks, a level above 100 plays as 100 and the page says HEARD UP TO 100.
+
+**Read this before you go back to 14.** As long as every level on a tape is 100 or lower, and none is 99, 15 keeps the tape exactly as 14 does, so going back loses nothing. Once a level is above 100, or at 99, the tape's levels are kept in a new form that 14 can't read. With 14 that tape shows no marks, and putting one on it there loses all of its levels. To keep them, first bring those levels to 100 or under (not 99) with 15.
+
+Version 15 has run in an emulator of the unit on open-field 0.55 with 8 tracks 25. Marks set with 14 came back, 99 showing as 100. Levels of 150 and 200 showed on the page and stayed over a restart. Measured on tracks 1 and 5, 200 played 6.0 dB louder than the track as recorded, 150 played 3.5 dB louder and 50 played 12.1 dB quieter, and a fade from 100 to 200 had no click. A tape went back to 14's form as soon as its last level above 100 came down to 100. There were no faults in the log. It hasn't been on a unit yet.
+
+To go back, copy tape automation 14 over it: [its file is at commit `8c3e786`](https://github.com/LaP0573/open-field-packs/raw/8c3e7864a5e385b704838a9df9e0adb6df29b704/tape%20automation.pack).
 
 ## Version 14
 
