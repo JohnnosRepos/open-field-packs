@@ -1,4 +1,8 @@
 // Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
+// 2026-12-21: fx train 34 (a wagon the base switched off for the sound budget goes off the normal way):
+// under a base that says which of a host pack's places it switched off (base 85, rack_back) such a wagon is uncoupled
+// as a hold does it, a hold couples it again and gives its place another go, and PERFS bringing it back couples it
+// again (back_before, back_after, from rack_frame). On an older base, fx train 33 as it was.
 // 2026-12-14: fx train 33 (his pick: "use the unit's real room"): under a base that measures the unit's room (base 77,
 // op1f_sound_free) a wagon is refused only when the unit has no time for it, not when the train's own fixed room is
 // full; the dial and the words say shares of the whole block; this pack's guard is off there (unit_room, room_left,
@@ -1014,6 +1018,36 @@ extern "C" const char sound_free_mark OP1F_NAMED("op1f_sound_free_1") __attribut
 extern "C" unsigned op1f_sound_free() OP1F_NAMED("op1f_sound_free") __attribute__((weak));
 enum { MILLE_MUL = 1806, MILLE_SHIFT = 20, MILLE_CYCLES_MOST = 2000000, MILLE_FREE_MOST = 1000, TENTH_MUL = 6554, TENTH_SHIFT = 16 };
 static int unit_room() { return &sound_free_mark != 0 && &op1f_sound_free != 0; }
+
+// 34: a wagon the base switched off for the sound budget goes off the normal way, and comes
+// back the normal way. A base that tells a host pack so (base 85: the mark op1f_rack_back_1, the words op1f_rack_off
+// and op1f_rack_again, all imported weak) answers op1f_rack_off(which) 1 while the effect made ready at the pack's place
+// `which` is switched off by it (an answer, not an ask), and op1f_rack_again(which), from the frame, gives that effect
+// another go at once. Under such a base rack_frame, for a wagon whose pack's effect plays at the train's place (a
+// sound's first wagon too while it is the train's, mirror_in_train: its rack runs at the train's place, not at a place
+// of the base, so its "off" is its hold's, the unit's on byte off and its document; the unit's key switching that byte
+// on again while it is remembered is its coupling) and whose pack is here: a place found off while its wagon is
+// coupled uncouples the wagon as a hold does (drawn and saved uncoupled; BACK_BASE); a place found off while its wagon
+// is uncoupled already is only remembered (BACK_SEEN); a coupling since (a hold, held to the room as 33's; a load) has
+// the frame call op1f_rack_again for its place before the effect is asked and run again (back_before, or back_after
+// when the last answer was not this wagon's); and a place the base switches on again by itself (PERFS) while its
+// BACK_BASE wagon is still uncoupled couples the wagon again (back_after). op1f_rack_off answers for the record the
+// place holds now, which the synth's and the drum's wagons share and op1f_rack_ready moves only once it answers 0 or
+// OP1F_NOT_HERE: it is trusted only behind such an answer for this wagon's effect (back_seen). A hold in the frame the
+// base uncoupled its wagon stands as the owner's uncoupling (back_hold). What is remembered is forgotten, nothing
+// coupled, once the wagon's place is no longer asked for that effect (another effect, the other instrument plays,
+// another slot or a preset: make_live, preset_load), and at a restart: the file keeps a plain uncoupling.
+// On an older base the three are 0: fx train 33's wagon, silent and drawn as one whose pack is away.
+extern "C" const char rack_back_mark OP1F_NAMED("op1f_rack_back_1") __attribute__((weak));
+extern "C" int op1f_rack_off(const Op1fCard* card, unsigned which) OP1F_NAMED("op1f_rack_off") __attribute__((weak));
+extern "C" int op1f_rack_again(const Op1fCard* card, unsigned which) OP1F_NAMED("op1f_rack_again") __attribute__((weak));
+static int rack_back() { return &rack_back_mark != 0 && &op1f_rack_off != 0 && &op1f_rack_again != 0; }
+enum { BACK_NONE = 0, BACK_BASE = 1, BACK_SEEN = 2, BACK_LINES = 40 };
+static u8 back_off[HOSTS][WAGONS];                             // 34: BACK_*, for the effect back_id names, at the wagon's place (the slot on the screen's)
+static u32 back_id[HOSTS][WAGONS];
+static u32 back_seen[HOSTS][WAGONS];                           // 34: the effect the wagon's last ask was answered 0 or OP1F_NOT_HERE for (the place's record its own); 0 none
+static u32 back_frame[HOSTS][WAGONS];                          // 34: the frame (st.frames) back_after uncoupled the wagon in
+static u32 back_lines;
 // 33: cycles a block in per mille of a block, rounded up: 1806 / 2^20 for 1000 / 580,498 (0.02 % under), no division;
 // held to MILLE_CYCLES_MOST first, so that the product stays within 32 bits
 static u32 per_mille(u32 cycles) {
@@ -3541,9 +3575,9 @@ extern "C" int op1f_train_hosted(int place, int knob) {
     // 21: a pick not landed yet (a tap straight after a turn): the frame builds the wagon's Live at the knob's rest and
     // rack_frame makes its effect ready over the frames after, and until then the base holds no ready instance of it
     // at the `which`. OP1F_NOT_NOW, the base not asked: the input unit asks again at the next frame. A wagon the base
-    // refused (rk.no_room) is asked, and the base's answer ends the wish.
+    // refused (rk.no_room) is asked, and the base's answer ends the wish; 34: one the base switched off (back_off) too.
     const Live* l = &live[host][knob];
-    if (!name_same(l->rack_name, rack_name[CI(host, slot)][knob]) || (l->rack == (u32)RACK_SILENT && !rk.no_room[host][knob])) return OP1F_NOT_NOW;
+    if (!name_same(l->rack_name, rack_name[CI(host, slot)][knob]) || (l->rack == (u32)RACK_SILENT && !rk.no_room[host][knob] && !back_off[host][knob])) return OP1F_NOT_NOW;
     int words[RACK_WORDS];
     for (int i = 0; i < RACK_WORDS; ++i) words[i] = (int)w->params[i];
     int answer = op1f_rack_page(&op1f_card_fx_train, (u32)TRAIN_ASK, rack_which(host, knob), words);   // 20: the `which` of [A]'s places
@@ -5489,6 +5523,7 @@ static void preset_load(int host, int row) {
     values[2] = doc_type[CI(host, slot)];                                          // the document has not changed: the next reconcile finds the chain standing
     ag_amount[CI(host, slot)] = presets.gain[s];                                   // R36: the preset's amount, 0 when it has none (before the texts, whose room it shares)
     chain_from_values(host, slot, values, presets.rack[s], presets.kept[s]);  // R5: a pack's effect by its name; 19: with its kept text
+    for (int k = 0; k < WAGONS; ++k) { back_off[host][k] = BACK_NONE; back_seen[host][k] = 0; }   // 34: the preset's couplings stand; the base's switch-off no longer brought back
     int moved_from = -1;
     int m = mirror[CI(host, slot)];
     char* first = rack_name[CI(host, slot)][m];
@@ -6390,6 +6425,80 @@ static void kept_left(int host, u32 slot, int k) {
     kept_frame((int)((told - 1u) / (u32)SLOTS), (told - 1u) % (u32)SLOTS, k, hp.told_name[which]);
 }
 
+// 34: the place of wagon `k` given another go: the wagon was coupled again since the base switched its effect off.
+static void back_again(int host, u32 slot, int k) {
+    back_off[host][k] = BACK_NONE;
+    u32 which = rack_which(host, k);
+    int answer = op1f_rack_again(&op1f_card_fx_train, which);
+    if (back_lines >= (u32)BACK_LINES) return;
+    ++back_lines;
+    STOCK_LOG(3, LOG_FILE, 82, "chain back: %s s%u knob %d coupled again: '%s' given another go at the train's place %u (answer %d)",
+              host_word(host), slot, k, live[host][k].rack_name, which, answer);
+}
+
+// 34: before the base is asked for the effect `id` at the place of wagon `k` of the slot on the screen (rack_frame, a
+// base with the mark, its pack here): what was remembered of another effect forgotten; a sound's first wagon whose on
+// byte the unit's own key switched on again taken as coupled, as the frame's follow takes it for a wagon of the unit's;
+// a wagon found off and coupled since (a hold, a load, that key) has its place given another go first, so that it is
+// asked and runs again, where the place's record is its own (the last ask was answered 0 or OP1F_NOT_HERE for this
+// effect: back_seen); else back_after gives it behind this frame's answer.
+static void back_before(int host, u32 slot, int k, u32 id) {
+    Wagon* w = &wagons[CI(host, slot)][k];
+    if (back_off[host][k] && back_id[host][k] != id) back_off[host][k] = BACK_NONE;
+    if (!back_off[host][k]) return;
+    if (!w->coupled && k == mirror[CI(host, slot)] && host < INSTRUMENTS && RD8(HOST[host].fx_active + slot)) {   // the unit's key, its coupling
+        w->coupled = 1;
+        mark_dirty(host);
+    }
+    if (!w->coupled || back_seen[host][k] != id) return;
+    if (op1f_rack_off(&op1f_card_fx_train, rack_which(host, k)) != 1) { back_off[host][k] = BACK_NONE; return; }   // switched on again meanwhile: nothing owed
+    back_again(host, slot, k);
+}
+
+// 34: after an ask answered 0 or OP1F_NOT_HERE for the effect `id` (`off`: op1f_rack_off answered 1 then). Off: a
+// coupled wagon uncoupled as a hold does it (a sound's first wagon: its on byte and its document off; couple), and
+// remembered as the base's with the frame (back_hold); one coupled since whose go back_before could not give, given it
+// now (the effect is silent this frame: the ask answered OP1F_NOT_HERE or the base runs nothing off); an uncoupled one
+// only remembered. On: a wagon the base had uncoupled, still uncoupled and its pick landed (PERFS brought its effect
+// back), coupled again as a hold does it; either way nothing remembered any more.
+static void back_after(int host, u32 slot, int k, u32 id, int off) {
+    Wagon* w = &wagons[CI(host, slot)][k];
+    int act = 0;
+    if (off) {
+        if (w->coupled && back_off[host][k] && back_id[host][k] == id) { back_again(host, slot, k); return; }
+        if (w->coupled) {
+            couple(host, slot, k, 0);
+            mark_dirty(host);
+            back_off[host][k] = BACK_BASE;
+            back_frame[host][k] = st.frames;
+            act = 1;
+        } else if (!back_off[host][k]) back_off[host][k] = BACK_SEEN;
+        back_id[host][k] = id;
+    } else {
+        if (back_off[host][k] == BACK_BASE && !w->coupled && name_same(rack_name[CI(host, slot)][k], live[host][k].rack_name)) {
+            couple(host, slot, k, 1);
+            mark_dirty(host);
+            act = 2;
+        }
+        back_off[host][k] = BACK_NONE;
+    }
+    if (!act || back_lines >= (u32)BACK_LINES) return;
+    ++back_lines;
+    if (act == 1) STOCK_LOG(2, LOG_FILE, 83, "chain back: %s s%u knob %d '%s' switched off by the base at the train's place %u: the wagon uncoupled, a hold couples it again",
+                            host_word(host), slot, k, live[host][k].rack_name, rack_which(host, k));
+    else STOCK_LOG(2, LOG_FILE, 84, "chain back: %s s%u knob %d '%s' switched on again by the base at the train's place %u: the wagon coupled again",
+                   host_word(host), slot, k, live[host][k].rack_name, rack_which(host, k));
+}
+
+// 34: a hold landing in the frame the base uncoupled its wagon (the hold loop runs after rack_frame and
+// would read an uncoupled wagon, so a coupling) was meant to uncouple it: it stands as the owner's uncoupling, nothing
+// coupled, and the switch-off is no longer the base's own to bring back (BACK_SEEN: a coupling still gives the go).
+static int back_hold(int host, int k) {
+    if (back_off[host][k] != BACK_BASE || back_frame[host][k] != st.frames) return 0;
+    back_off[host][k] = BACK_SEEN;
+    return 1;
+}
+
 // 20 [A]: the master's place too; and the synth's and the drum's wagons share their places (rack_which): those of the
 // instrument that does not play are kept silent, and made ready when it plays. 20: and told their place (place_told)
 // only while it plays: the other instrument tells the base nothing at the `which` it shares.
@@ -6404,12 +6513,16 @@ static void rack_frame(int host, u32 slot) {
         rk.no_room[host][k] = 0;                                            // 20
         if (playing) kept_left(host, slot, k);                              // 20: before this chain's place is told at the `which`
         if ((k == mirror[CI(host, slot)] && !mirror_in_train(host, slot)) || !l->rack_name[0]) {   // R38: the first wagon's Live in the train is a rack's as another wagon's (mirror_live)
+            back_off[host][k] = BACK_NONE;                                  // 34: no effect of this wagon's asked at its place
+            back_seen[host][k] = 0;
             if (playing) place_told(host, k, (u32)OP1F_PLACE_NONE, "", ""); // 20: the playing instrument's alone
             continue;
         }
         const Op1fRackEntry* e = rack_find(l->rack_name);
         u32 want = RACK_SILENT;
         int how = 1;                                                        // 1 its pack away, 0 ready, else the base's answer
+        int back = e && playing && rack_back();                             // 34: the base says what it switched off (a sound's first wagon too, here only while the train's; not a pack away)
+        if (!back) { back_off[host][k] = BACK_NONE; back_seen[host][k] = 0; }
         if (e && !playing) {                                                // 20: the other instrument's place
             if (l->rack != want) l->rack = want;
             continue;
@@ -6424,16 +6537,29 @@ static void rack_frame(int host, u32 slot) {
             place_told(host, k, e ? place : (u32)OP1F_PLACE_NONE, l->rack_name, text);   // 19: before the ready (none while its pack is away)
         }
         if (e) {
+            if (back) back_before(host, slot, k, e->id);                    // 34: coupled since the base switched it off: its go before the ask
             how = op1f_rack_ready(&op1f_card_fx_train, which, e->id);
             if (how == 0) want = e->id;
             l->tails = (e->effect->head.flags & (u32)OP1F_EFFECT_TAILS) ? 1u : 0u;
             if (hp.told[which] && !hp.refused[which]) kept_frame(host, slot, k, l->rack_name);   // 19: what the effect's pack wrote for the wagon (none while the base refuses its place)
         }
+        // 34: op1f_rack_off answers for the record the place holds now, which op1f_rack_ready moves to this
+        // wagon's effect only when it answers 0 or OP1F_NOT_HERE (the synth's and the drum's wagons share the place)
+        int asked = back && (how == 0 || how == OP1F_NOT_HERE);
+        int off = asked && op1f_rack_off(&op1f_card_fx_train, which) == 1;  // 34: switched off by the base at this place
+        if (back) back_seen[host][k] = asked ? e->id : 0u;
+        if (asked) back_after(host, slot, k, e->id, off);
         // 20: the base will not make it ready (its blocks of working memory for the session used up, or its runs inside
-        // packs; or another answer): the wagon plays nothing until a restart, and the page draws it so (op1f_chain_racks)
-        if (e && how != 0 && how != OP1F_NOT_NOW) rk.no_room[host][k] = (how == OP1F_FAILED || how == OP1F_TOO_LARGE) ? 1 : 2;
+        // packs; or another answer): the wagon plays nothing until a restart, and the page draws it so (op1f_chain_racks);
+        // 34: but one the base switched off and says so is a wagon uncoupled, drawn as one (back_after)
+        if (e && how != 0 && how != OP1F_NOT_NOW && !off) rk.no_room[host][k] = (how == OP1F_FAILED || how == OP1F_TOO_LARGE) ? 1 : 2;
         if (l->rack != want) l->rack = want;
         if (how == OP1F_NOT_NOW) continue;                                  // its memory is being made ready: said by the base
+        if (off) {                                                          // 34: said by back_after; the next answer said again
+            rk.said_how[host][k] = how;
+            name_put(rk.said[host][k], l->rack_name);
+            continue;
+        }
         if (rk.said_how[host][k] == how && name_same(rk.said[host][k], l->rack_name)) continue;
         rk.said_how[host][k] = how;
         name_put(rk.said[host][k], l->rack_name);
@@ -6452,7 +6578,7 @@ static void rack_frame(int host, u32 slot) {
 // plays, a pack's effect is told fresh). No block runs them meanwhile (chain_ready).
 static void make_live(int host, u32 slot, int drop_push) {
     chain_ready[host] = 0;
-    for (int k = 0; k < WAGONS; ++k) { held_off[host][k] = 0; held_down[host][k] = 0; }   // 32: built anew: no guard's hold
+    for (int k = 0; k < WAGONS; ++k) { held_off[host][k] = 0; held_down[host][k] = 0; back_off[host][k] = BACK_NONE; back_seen[host][k] = 0; }   // 32: built anew: no guard's hold; 34: nor the base's switch-off remembered
     for (int k = 0; k < WAGONS; ++k) {
         Wagon* w = &wagons[CI(host, slot)][k];
         if (k == mirror[CI(host, slot)] && mirror_carries(host, slot)) {      // R38: a pack's effect in the train: its rack at once (no block runs meanwhile), not a Live left empty until the knob's rest
@@ -6579,6 +6705,7 @@ static void frame_host(int host) {
             else {
                 ++st.holds;
                 int wanted = !wagons[CI(host, slot)][k].coupled;
+                if (wanted && back_hold(host, k)) wanted = 0;                  // 34: uncoupled by the base in this frame: the hold, meant to uncouple, stands
                 set_coupled(host, k, wanted);
                 int coupled = wagons[CI(host, slot)][k].coupled;                       // 17: as it stands: a coupling over the ceiling is refused
                 int gap = st.press_ms[host][k] - st.last_turn_ms[host][k];         // H3b: every hold logged with the turn before it, for the read-out (H4b: in ms)

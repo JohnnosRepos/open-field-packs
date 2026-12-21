@@ -1,6 +1,15 @@
 {
   "changes": [
     {
+      "version": 34,
+      "date": "2026-12-21",
+      "items": [
+        "With open-field 0.56 or later, when open-field switches off another pack's effect on a wagon because the unit has run out of time, only that wagon goes off, not the whole train, and fx train uncouples it as a hold of its knob would: it shows uncoupled, the other wagons play on, and it's saved that way.",
+        "To bring it back, hold its knob: the wagon couples again and the effect gets another go at once, if there's room for it, as with any coupling. Or press the red knob on the PERFS page (shift + COM, T1, PERFS) where it says PRESS: BACK ON on the line of that effect's pack, and the wagon couples again by itself, as long as you're still on that sound with that effect on the wagon. Otherwise, and after a restart, hold the knob.",
+        "On a sound, the wagon under the lamp goes off the same way, which turns the unit's own effect switch off; switching it back on couples the wagon again, as a hold does. A wagon with one of the unit's own effects isn't touched by any of this. On open-field 0.55 or older, 34 is 33 exactly."
+      ]
+    },
+    {
       "version": 33,
       "date": "2026-12-14",
       "items": [
