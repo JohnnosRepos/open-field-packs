@@ -2,8 +2,8 @@
  "about": "What a build of this repository gives: the size and the SHA-256 of each pack file. build.py holds its results and the files at the top to these, and its option --update writes them anew after a change that is meant to change a pack.",
  "files": {
   "8 tracks.pack": {
-   "bytes": 117796,
-   "sha256": "160f2cf52c4893b4931c93a07d39f18648525ed332ecf0c4d7b7bd89366d5da1"
+   "bytes": 119476,
+   "sha256": "24d8cf882fdcab1cefef22d27da216a4d54c9ad701b1c80798db0daea3a01a74"
   },
   "fx train.pack": {
    "bytes": 491289,
@@ -18,8 +18,8 @@
    "sha256": "789e4b81b7ec5bfb7f882ae10b16301c9f942f3b5386253373f6ad62f521b033"
   },
   "tape automation.pack": {
-   "bytes": 24848,
-   "sha256": "d42e532877e771b9585b197882ae43c924ee200eb50da00a4eaaca84b549cb95"
+   "bytes": 27148,
+   "sha256": "f84cf527937655fa247bda81b50956db2b8a0d0849b278dc734d1a668b13a492"
   },
   "tape recall.pack": {
    "bytes": 50684,

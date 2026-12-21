@@ -1,7 +1,7 @@
 {
   "about": "Tape tracks 5 to 8: recording, playback, mixing, editing, undo, the disk mode's track files, the screens for eight tracks, a held track key's solo over all eight; and tapes whose files the original firmware still reads. Needs the base (base.pack) and nothing else; works together with the sidechain when that pack is there.",
   "name": "8 tracks",
-  "version": 24,
+  "version": 25,
   "interface": 2,
   "build": "build_r83_8_tracks",
   "sources": [
@@ -60,6 +60,7 @@
     "op1f_ext_put",
     "op1f_ext_quiet",
     "op1f_track_gain_join",
+    "op1f_track_gain4_join",
     "op1f_ext_stage_join",
     "op1f_ext_share",
     "op1f_ext_share_blocks",

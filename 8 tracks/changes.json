@@ -1,6 +1,14 @@
 {
   "changes": [
     {
+      "version": 25,
+      "date": "2026-12-21",
+      "items": [
+        "Other packs can raise a tape track above the level it was recorded at, up to four times its signal, on all eight tracks. Tape automation 15 uses it for its levels above 100.",
+        "On its own nothing changes: with no pack using it, 25 plays exactly like 24."
+      ]
+    },
+    {
       "version": 24,
       "date": "2026-12-20",
       "items": [

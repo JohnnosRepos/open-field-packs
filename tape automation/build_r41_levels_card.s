@@ -22,7 +22,7 @@ op1f_card_tape_automation_level:
 .global op1f_card_tape_automation
 .type op1f_card_tape_automation, STT_OBJECT
 op1f_card_tape_automation:
-    .long 0x44524143, 64, 7, 14
+    .long 0x44524143, 64, 7, 15
     .ascii "tape automation"
     .fill 1, 1, 0
     .long levels_frame

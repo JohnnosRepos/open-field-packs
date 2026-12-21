@@ -64,7 +64,9 @@ static struct {
 // The member's text as read, or to be set: the base's longest value and its zero.
 static char keep_text[OP1F_VALUE_MOST + 1];
 // The tape's marks as text, as taken at its load (an empty table's "[1]" when none were taken) or as last handed over:
-// what a hand-over is held to, so that marks that did not change are never handed over.
+// what a hand-over is held to, so that marks that did not change are never handed over. Always levels_text's own
+// writing, never the member as read (version 15: format 1 while every level is 0 to 98 or 100, else format 2): a
+// member written by versions 2 to 14 is read into the table and stays in the file as it is until a mark is changed.
 static char keep_base[LEVELS_TEXT_MOST + 1];
 
 // The card's `changed`. Only the tape counts; calls nothing.
